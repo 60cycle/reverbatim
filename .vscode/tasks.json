@@ -1,0 +1,78 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "$(github) Repo",
+      "type": "shell",
+      "command": "xdg-open 'https://github.com/patrickiel/reverbatim'",
+      "problemMatcher": [],
+      "icon": {
+        "id": "github",
+        "color": "terminal.ansiWhite"
+      }
+    },
+    {
+      "label": "$(play-circle) Actions",
+      "type": "shell",
+      "command": "xdg-open 'https://github.com/patrickiel/reverbatim/actions'",
+      "problemMatcher": [],
+      "icon": {
+        "id": "play-circle",
+        "color": "terminal.ansiWhite"
+      }
+    },
+    {
+      "label": "$(beaker) Test",
+      "type": "shell",
+      "command": "tools/test.sh",
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "icon": {
+        "id": "beaker",
+        "color": "terminal.ansiWhite"
+      }
+    },
+    {
+      "label": "$(beaker) Test plugin",
+      "type": "shell",
+      "command": "tools/test.sh plugin",
+      "problemMatcher": [],
+      "group": "test",
+      "icon": {
+        "id": "beaker",
+        "color": "terminal.ansiWhite"
+      }
+    },
+    {
+      "label": "$(graph) Fit accuracy per IR",
+      "type": "shell",
+      "command": "EACH=1 tools/test.sh match",
+      "problemMatcher": [],
+      "group": "test",
+      "icon": {
+        "id": "graph",
+        "color": "terminal.ansiWhite"
+      }
+    },
+    {
+      "label": "$(sparkle) Improve fitter",
+      "type": "shell",
+      "command": "tools/improve.sh 30 ${input:irFolder}",
+      "problemMatcher": [],
+      "icon": {
+        "id": "sparkle",
+        "color": "terminal.ansiWhite"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "irFolder",
+      "type": "promptString",
+      "description": "A folder of impulse responses (WAV or AIFF), besides those in factory/ and tests/rooms/; may be left empty"
+    }
+  ]
+}

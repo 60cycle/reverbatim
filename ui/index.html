@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reverbatim</title>
+<!--
+  Pure ASCII, on purpose: WebKitGTK (the Linux WebView) reads this page as Latin-1 whatever it declares, so a
+  character like "..." as one glyph comes out garbled. Write &hellip; in HTML and \u2026 in script; the build checks.
+  Editor page of the Reverbatim plugin, shown in its WebView. The chart is the point: how long the IR rings in each
+  octave, and how long the algorithmic reverb does, as the controls set it. What the page and the host say to each other: plugin/Source/WebEditor.h.
+-->
+<style>
+/* two text sizes: 15 for everything, 24 for the name of the fit, the Mix value and the overlay's title */
+:root { --bg: #13201e; --raise: #1f302d; --hover: #293d39; --line: #2b3f3b; --track: #344a45; --ink: #ecf3f0; --soft: #a3b8b2;
+  --ir: #ff9d7c; --rev: #84dcc0; --on: #0d1a17; --err: #ffa294; --mid: #e9cf7f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+  font: 500 15px/20px Figtree, "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+/* one layout, scaled to fit the window (fitStage() at the end) */
+#stage { position: absolute; left: 50%; top: 50%; width: 1080px; height: 750px; padding: 22px 28px 24px; transform-origin: 50% 50%; display: flex; flex-direction: column; }
+svg { fill: none; stroke-linecap: round; overflow: visible; display: block; }
+.num { font-size: 24px; line-height: 1; font-weight: 600; letter-spacing: -.01em; }
+
+/* a fixed height, and the text centred on a line as high as its size: Figtree's capitals sit in the middle of that */
+button { font: inherit; line-height: 1; color: var(--ink); height: 38px; padding: 0 16px; margin: 0; border: 0; border-radius: 8px; background: var(--raise);
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--hover); }
+button:disabled { opacity: .45; cursor: default; background: var(--raise); }
+button:focus-visible { outline: 2px solid var(--rev); outline-offset: 2px; }
+
+#bar { flex: none; display: flex; align-items: center; gap: 12px; }
+#mark { flex: none; margin-right: 4px; }	/* logo/mark.svg */
+/* the name of the fit opens the menu: the spaces Reverbatim comes with, and the saved fits. Drawn here: the system's own menu keeps neither the colours nor the font */
+/* what belongs together shares a box: the name and Load IR, the sample and which one */
+.box { display: flex; align-items: center; border-radius: 8px; background: var(--raise); }
+.box > button { background: none; }
+.box > button:hover { background: var(--hover); }
+.box > .rule { flex: none; width: 1px; height: 20px; background: var(--track); }
+/* a filled half is straight on the side of the rule, and its edge takes the place of the rule */
+.box:has(> button:hover) > .rule, .box:has(> button.on) > .rule { background: none; }
+#source { min-width: 0; }
+#source, #name, #load { border-radius: 10px; }
+#pick { position: relative; min-width: 0; }
+#name { max-width: 100%; gap: 12px; }
+#name, #load { height: 44px; }
+#load { border-radius: 0 10px 10px 0; }
+#name, #name:hover { background: none; opacity: 1; }
+#name .num { line-height: 30px; overflow: hidden; text-overflow: ellipsis; }
+#name svg { flex: none; stroke: var(--soft); }
+#name:hover svg { stroke: var(--ink); }
+#name:disabled svg { display: none; }
+.menu { position: absolute; z-index: 1; left: 0; top: 50px; width: max-content; min-width: 240px; max-width: 480px; max-height: 420px; overflow-y: auto; padding: 6px;
+  border-radius: 10px; background: var(--raise); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.menu[hidden] { display: none; }
+.menu button { display: block; width: 100%; height: 34px; line-height: 34px; padding: 0 12px; border-radius: 6px; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.menu button:hover, .menu button:focus-visible { background: var(--track); outline: none; }
+.menu button.on { color: var(--rev); font-weight: 600; }
+#menu button span { float: right; margin-left: 28px; font-weight: 400; color: var(--soft); }
+#menu div { padding: 10px 12px 6px; font-size: 12px; line-height: 16px; color: var(--soft); }
+#bar .gap { flex: 1; }
+/* A/B: the algorithmic reverb or the IR itself, each in its colour of the chart. The one that plays is filled (its i): on a switch
+   the colour drains into the slanted cut between them and pours out on the other side. Wide enough for the bold, so that the bar holds still */
+.seg { flex: none; display: flex; border-radius: 8px; overflow: hidden; }
+.seg button { position: relative; border-radius: 0; transition: color .25s, font-weight .25s; }
+.seg #abIr { width: 72px; padding: 0 6px 0 0; background: #3b352e; color: #d08469; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.seg #abAlgo { width: 134px; padding: 0 0 0 6px; margin-left: -7px; background: #26403a; color: #6db6a0; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); }
+.seg #abIr:not(:disabled):hover { color: var(--ir); }
+.seg #abAlgo:hover { color: var(--rev); }
+.seg #abIr.on, .seg #abIr.on:hover, .seg #abAlgo.on { color: var(--on); font-weight: 600; transition: color .1s .17s, font-weight .25s .17s; }
+.seg button:focus-visible { outline: none; text-decoration: underline 2px; text-underline-offset: 5px; }	/* the cut would clip an outline */
+.seg i { position: absolute; inset: 0; z-index: -1; }
+.seg #abIr i { background: var(--ir); clip-path: polygon(100% 0, 100% 0, calc(100% - 10px) 100%, calc(100% - 10px) 100%); transition: clip-path .2s ease-in; }
+.seg #abAlgo i { background: var(--rev); clip-path: polygon(10px 0, 10px 0, 0 100%, 0 100%); transition: clip-path .24s ease-in; }
+.seg #abIr.on i { clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, -10px 100%); transition: clip-path .3s cubic-bezier(.2,.7,.3,1) .2s; }
+.seg #abAlgo.on i { clip-path: polygon(10px 0, calc(100% + 10px) 0, 100% 100%, 0 100%); transition: clip-path .36s cubic-bezier(.2,.7,.3,1) .16s; }
+#load, #again, #help, #sample { flex: none; }
+#again { padding: 0 8px; background: none; color: var(--soft); }
+#again:hover { background: var(--raise); color: var(--ink); }
+#again[hidden] { display: none; }
+#help { width: 38px; padding: 0; }
+#sample { position: relative; }
+#play { width: 42px; padding: 0; }
+#play:has(+ .rule:not([hidden])) { border-radius: 8px 0 0 8px; }
+#which { border-radius: 0 8px 8px 0; }
+#play.on { background: var(--rev); color: var(--on); }
+/* as wide as the longest of the three, so that the bar holds still */
+#which { width: 88px; padding: 0 13px; justify-content: space-between; }
+#which svg { flex: none; stroke: var(--soft); }
+#which[hidden], #which[hidden] + .menu, #sample .rule[hidden] { display: none; }
+#samples { top: 44px; left: auto; right: 0; min-width: 130px; }
+/* as wide as its longest usual value, so that the bar holds still */
+#cpu { flex: none; min-width: 92px; margin-right: 6px; color: var(--soft); text-align: right; white-space: nowrap; }
+
+#chartBox { position: relative; flex: 1; min-height: 0; margin: 4px 0 4px; }
+#chart { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+#chart.hot { cursor: ns-resize; }
+#chart text { fill: var(--soft); }
+#chart .read { fill: var(--ink); font-weight: 600; }
+#chart .grid { stroke: var(--line); stroke-width: 1; }
+#chart .step { fill: var(--rev); fill-opacity: .13; }
+#chart .model { stroke: var(--rev); stroke-width: 2.5; }
+#chart .fitted { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 2 5; }
+#chart .ir { fill: var(--ir); stroke: var(--bg); stroke-width: 2; }
+#chart .ir.weak { fill: var(--bg); stroke: var(--ir); stroke-width: 1.5; }
+#chart .grip { fill: var(--bg); stroke: var(--rev); stroke-width: 2.5; }
+#chart .grip.hot { stroke: var(--ink); }
+/* the IR plays: the layers are its own */
+#chart.onIr .step { fill: var(--ir); }
+#chart.onIr .heard { stroke: var(--ir); stroke-width: 2.5; }
+#chart.onIr .model, #chart.onIr .grip { stroke-opacity: .5; }
+
+/* states over the chart: nothing loaded, failed, a file being dragged. Fitting draws on the chart itself (below) */
+#overlay { position: absolute; left: 0; top: 10px; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  border-radius: 8px; text-align: center; padding: 30px; background: #1a2a27; }
+#overlay.hidden { display: none; }
+#overlay .num { line-height: 30px; }
+#ovSmall { color: var(--soft); max-width: 480px; }
+#ovSmall.err { color: var(--err); }
+#overlay button { background: var(--rev); color: var(--on); font-weight: 600; margin-top: 4px; }
+/* while it fits the chart draws itself (drawWatch()), and the line above it says what the fit does, how close it is, and Cancel */
+#chart { transition: opacity .3s; }
+#chart.away { opacity: 0; }	/* not display: none, so it keeps its size for the picture */
+#watch { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .3s; }
+#watch.gone { opacity: 0; }
+#watch[hidden], #hud[hidden] { display: none; }
+#hud { position: absolute; left: 52px; right: 14px; top: 0; height: 30px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+#hudWhat { font-weight: 600; }
+#hudText, #hudStat { color: var(--soft); }
+#hudStat { margin-left: auto; }
+#hudStat b { font-weight: 600; color: var(--ink); }
+#hud button { height: 30px; padding: 0 14px; }
+/* every network tried, in the order the fit made them: in, ahead, out */
+#hud .pips { display: inline-flex; gap: 4px; margin-left: 12px; vertical-align: 1px; }
+#hud .pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--rev); opacity: .55; }
+#hud .pips i.w { opacity: .25; }
+#hud .pips i.l { opacity: 1; }
+#hud .pips i.o { opacity: 1; background: none; box-shadow: inset 0 0 0 1.5px var(--track); }
+body.dragging #overlay { box-shadow: inset 0 0 0 2px var(--rev); }
+
+/* what plays, or what the control under the pointer does */
+#stats { flex: none; height: 20px; margin-bottom: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#stats.hint { color: var(--ink); }
+#stats.more { cursor: pointer; }
+#stats.more:hover, #stats.more:focus-visible { color: var(--ink); outline: none; }
+
+/* what the match is made of, over the chart: a scale with its zones, then each part, how far off, and what that is heard as.
+   Lower is closer: --rev as close as a second take or nearly, --mid near, --err far off */
+#matchCard { position: absolute; left: 0; top: 10px; right: 0; bottom: 0; overflow: auto; border-radius: 8px; padding: 8px 20px; background: #1a2a27; }
+#matchCard[hidden] { display: none; }
+#matchCard .top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+#matchCard .big { font-size: 26px; line-height: 30px; font-weight: 600; }
+#matchCard .say { display: block; font-weight: 600; }
+#matchCard .lead { flex: 1; color: var(--soft); margin: 0; font-size: 13px; line-height: 1.35; }
+#matchCard .close { height: 28px; padding: 0 12px; }
+#matchCard .parts { display: grid; grid-template-columns: 158px 140px 132px 1fr; gap: 2px 16px; align-items: center; }
+#matchCard .name { font-weight: 600; white-space: nowrap; }
+#matchCard .name small { margin-left: 6px; font-weight: 400; color: var(--soft); }
+#matchCard .what { color: var(--soft); font-size: 13px; line-height: 1.25; }
+#matchCard .val { white-space: nowrap; }
+#matchCard .val b { font-weight: 600; margin-right: 6px; }
+.good { color: var(--rev); } .mid { color: var(--mid); } .bad { color: var(--err); }
+/* a bar of zones and a mark where the value lies, at the end when past it */
+.scaleBox { position: relative; }
+.scale { height: 8px; border-radius: 4px; display: flex; overflow: hidden; }
+.scale i { height: 100%; opacity: .35; }
+.scale i.good { background: var(--rev); } .scale i.mid { background: var(--mid); } .scale i.bad { background: var(--err); }
+.scaleBox b { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px #1a2a27; }
+.ticks { position: relative; height: 14px; font-size: 11px; color: var(--soft); }
+.ticks span { position: absolute; transform: translateX(-50%); top: 1px; }
+#matchCard .overall { flex: none; width: 240px; padding-top: 11px; }
+
+/* the sections with what acts on all of them, and beside them what Random and Reset leave alone */
+#lower { flex: none; display: flex; gap: 24px; }
+#sections { flex: 1; min-width: 0; }
+#all { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; }
+#all span { margin-right: auto; }
+#all button { font-weight: 500; }
+#knobs { display: grid; grid-template-columns: 3fr 3fr 2fr; gap: 10px 24px; }
+.group { min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.head { height: 24px; display: flex; align-items: center; font-weight: 600; }
+.head span { margin-right: auto; }
+/* the reset and the die of a group have no box until the pointer is on them */
+.tool { width: 28px; height: 28px; padding: 0; margin-right: 6px; border-radius: 6px; background: none; color: var(--soft); }
+.tool + .tool { margin-left: -4px; }
+.tool:hover { background: var(--raise); color: var(--ink); }
+.die:active svg, #random:active svg { transform: rotate(90deg); }
+.sw, .sw:hover { flex: none; position: relative; width: 28px; height: 16px; padding: 0; background: var(--rev); }
+.sw::before { content: ""; position: absolute; left: -4px; right: -4px; top: -6px; bottom: -6px; }  /* easier to hit */
+.sw::after { content: ""; position: absolute; top: 3px; left: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--on); }
+.group:not(.on) .sw { background: var(--track); }
+.group:not(.on) .sw::after { left: 3px; background: var(--soft); }
+.group:not(.on) .head { color: var(--soft); }
+.group:not(.on) .tool, .group.atFit .undo { visibility: hidden; }  /* at the fit there is nothing to reset */
+/* quiet until the pointer is there: the reset, the die and the switch show in the group under it, a number on the knob under it or held.
+   The switch of a group that is off always shows. Opacity, so that Tab still reaches the buttons */
+.tool, .group.on .sw, .text { opacity: 0; transition: opacity .12s; }
+.group:hover .tool, .group.on:hover .sw, .tool:focus-visible, .group.on .sw:focus-visible, .knob:hover .text, .knob.held .text { opacity: 1; }
+.row { display: flex; justify-content: space-around; margin-top: 6px; }
+.knob { width: 96px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; touch-action: none; white-space: nowrap; }
+.ring { position: relative; width: 80px; height: 71px; }
+.ring svg { width: 80px; height: 80px; }	/* drawn at 88 */
+.track { stroke: var(--track); stroke-width: 8.8; }
+.val { stroke: var(--rev); stroke-width: 8.8; }
+.text { position: absolute; left: 50%; top: 40px; transform: translate(-50%, -50%); line-height: 1; padding: 5px 2px; border-radius: 4px; cursor: text; }
+.text:hover { background: var(--raise); }
+.label { color: var(--soft); }
+.knob input { position: absolute; left: 50%; top: 40px; transform: translate(-50%, -50%); width: 80px; height: 28px; padding: 0 4px; margin: 0; text-align: center; font: inherit;
+  color: var(--ink); background: var(--bg); border: 2px solid var(--rev); border-radius: 6px; outline: none; user-select: text; -webkit-user-select: text; }
+.group:not(.on) .knob { opacity: .65; }
+.group:not(.on) .val { stroke: var(--soft); }
+/* a control that does nothing to what is heard right now (the IR plays): dimmed, still there to set the reverb */
+.knob.idle, #freeze.idle { opacity: .45; }
+.knob.idle .val { stroke: var(--soft); }
+
+#side { flex: none; width: 172px; padding: 12px 14px 14px; border-radius: 12px; background: #1a2a27; display: flex; flex-direction: column; align-items: center; }
+#side .head { align-self: stretch; }
+.knob.big { width: 144px; margin: auto 0; }
+.big .ring { width: 144px; height: 127px; }
+.big .ring svg { width: 144px; height: 144px; }
+.big .text, .big input { top: 72px; }
+.big .text { opacity: 1; font-size: 24px; font-weight: 600; letter-spacing: -.01em; padding: 6px; }
+.big .label { display: none; }
+.big .track, .big .val { stroke-width: 13; }
+#freeze { width: 100%; background: var(--hover); }
+#freeze:hover { background: var(--track); }
+#freeze.on:not(.idle) { background: var(--rev); color: var(--on); font-weight: 600; }
+
+/* the introduction: a light on one control, with a shadow so wide that it dims the rest, and a card next to it.
+   The card lies on what the step does not use; in the last step nothing is dimmed, and it lies below the chart, which keeps its size.
+   From step to step both move and resize (the card: moveCard()). The light always has two shadows, the ring and the dark: so each fades by itself */
+#stage { --move: .38s cubic-bezier(.3,.7,.2,1); }
+#light { display: block; position: absolute; z-index: 2; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 2px var(--rev), 0 0 0 2000px rgba(11,19,17,.74);
+  transition: left var(--move), top var(--move), width var(--move), height var(--move), box-shadow var(--move), opacity .2s, visibility .2s; }
+#light.none { box-shadow: 0 0 0 0 var(--rev), 0 0 0 2000px rgba(11,19,17,.74); }
+#light.ring { box-shadow: 0 0 0 2px var(--rev), 0 0 0 2000px rgba(11,19,17,0); }
+#light[hidden], #card[hidden] { opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+#cardSkip[hidden], .dragging #light, .dragging #card { display: none; }
+#card { display: block; transition: opacity .2s, visibility .2s; position: absolute; z-index: 3; width: 340px; padding: 18px 20px; border-radius: 12px; background: var(--hover); box-shadow: 0 0 0 1px rgba(132,220,192,.4), 0 10px 30px rgba(0,0,0,.45); }
+#card h2 { margin: 0 0 6px; font-size: 15px; line-height: 20px; font-weight: 600; }
+#cardText { min-height: 40px; color: #c9d8d3; }
+#cardText.err { color: var(--err); }
+/* the colours of the chart and of IR / Algorithmic: the original, and Reverbatim's own with what to click */
+#cardText b { font-weight: 600; color: var(--rev); }
+#cardText b.ir { color: var(--ir); }
+#cardCount b { font-weight: 600; color: var(--rev); }
+#card footer { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+#cardCount { margin-right: auto; color: var(--soft); }
+#card button { background: none; color: var(--soft); }
+#card button:hover { color: var(--ink); background: var(--track); }
+#card #cardNext { background: var(--track); color: var(--ink); transition: background-color .15s, color .15s; }
+#card #cardNext.go { background: var(--rev); color: var(--on); font-weight: 600; }
+#card[data-step="welcome"] { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 400px; padding: 30px 32px; text-align: center; }
+#card[data-step="welcome"] h2 { font-size: 24px; line-height: 30px; letter-spacing: -.01em; margin-bottom: 10px; }
+#card[data-step="welcome"] footer { flex-direction: column; margin-top: 22px; }
+#card[data-step="welcome"] footer button { min-width: 150px; }
+#card[data-step="welcome"] #cardNext { order: -1; height: 44px; }
+#card[data-step="welcome"] #cardCount { display: none; }
+#card[data-step="compare"] { right: 28px; top: 84px; }
+#card[data-step="compare"] #cardText { min-height: 60px; }	/* its longest text: Next stays where it is */
+#card[data-step="pull"] { left: 442px; bottom: 190px; }
+#card[data-step="shape"] { left: 130px; bottom: 426px; width: 624px; }
+/* the sections, in the order they have below the card */
+#cardText dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 20px; margin: 14px 0 0; }
+#cardText dt { font-weight: 600; color: var(--ink); }
+#cardText dd { margin: 0; }
+#card[data-step="yours"] { left: 416px; top: 406px; }
+#stage.yours #menu { z-index: 4; }
+/* only what is lit answers. The empty window's own words wait until it is over, unless a file is being dragged */
+body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
+#stage.locked * { pointer-events: none; }
+#stage.locked .lit, #stage.locked .lit *, #stage.locked #card, #stage.locked #card * { pointer-events: auto; }
+#chart .call { fill: none; stroke: var(--rev); stroke-width: 2.5; animation: call 1.6s ease-out infinite; }
+@keyframes call { from { r: 9px; stroke-opacity: 1; } to { r: 26px; stroke-opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #chart .call { animation: none; r: 16px; } #stage { --move: 0s; } .seg #abIr, .seg #abAlgo, .seg button i { transition: none !important; } }
+</style>
+<!-- Figtree (SIL Open Font License 1.1, ui/Figtree-OFL.txt), Latin, weights 300 to 900. In the page: a WebView need not load a font from the plugin's own scheme -->
+<style>
+@font-face { font-family: "Figtree"; font-weight: 300 900; src: url(data:font/woff2;base64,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) format("woff2"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bar">
+    <svg id="mark" width="30" height="34" viewBox="18 14 60 68" stroke-width="12" stroke-linejoin="round" aria-hidden="true"><path stroke="var(--ir)" d="M24 20V76"/><path stroke="var(--rev)" d="M42 20H55A17 17 0 0 1 55 54H46L68 76"/></svg>
+    <div id="source" class="box">
+    <div id="pick">
+      <button id="name" disabled aria-haspopup="true"><span class="num" id="fitName">Reverbatim</span><svg width="12" height="8" stroke-width="2" stroke-linejoin="round"><path d="M1 1.5l5 5 5-5"/></svg></button>
+      <div id="menu" class="menu" hidden></div>
+    </div>
+    <i class="rule"></i>
+    <button id="load">Load IR&hellip;</button>
+    </div>
+    <button id="again" hidden>Fit again</button>
+    <span class="gap"></span>
+    <div id="cpu" hidden>CPU -</div>
+    <div id="sample" class="box">
+      <button id="play"></button>
+      <i class="rule"></i>
+      <button id="which" aria-haspopup="true"><span></span><svg width="12" height="8" stroke-width="2" stroke-linejoin="round"><path d="M1 1.5l5 5 5-5"/></svg></button>
+      <div id="samples" class="menu" role="group" aria-label="Sample" hidden></div>
+    </div>
+    <div class="seg"><button id="abIr" disabled><i></i>IR</button><button id="abAlgo" class="on"><i></i>Algorithmic</button></div>
+    <button id="help" aria-label="Introduction">?</button>
+  </div>
+  <div id="chartBox">
+    <svg id="chart"></svg>
+    <canvas id="watch" hidden></canvas>
+    <div id="hud" hidden><span id="hudWhat">Fitting</span><span id="hudText"></span><span id="hudStat"></span><button id="hudCancel">Cancel</button></div>
+    <div id="matchCard" hidden></div>
+    <div id="overlay">
+      <div class="num" id="ovBig"></div>
+      <div id="ovSmall"></div>
+      <button id="ovButton">Load IR&hellip;</button>
+    </div>
+  </div>
+  <div id="stats"></div>
+  <div id="lower">
+    <div id="sections">
+      <div id="all"><span>All sections</span><button id="random"></button><button id="reset" disabled></button></div>
+      <div id="knobs"></div>
+    </div>
+    <div id="side">
+      <div class="head">Mix</div>
+      <div class="knob big" data-id="mix"></div>
+      <button id="freeze">Freeze</button>
+    </div>
+  </div>
+  <div id="light" hidden></div>
+  <div id="card" role="dialog" aria-labelledby="cardTitle" hidden>
+    <h2 id="cardTitle"></h2>
+    <div id="cardText" aria-live="polite"></div>
+    <footer><span id="cardCount"></span><button id="cardSkip">Skip</button><button id="cardNext"></button></footer>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const params = {};	// id -> {name, value 0..1, default, text, el}
+let listen = { ir: false, available: false };
+let fit = null, status = { state: "empty", progress: 0, text: "" };
+
+// ---- bridge: events named "reverbatim", {type, ...} to the host. Every message, both ways: plugin/Source/WebEditor.h
+const bridge = (() => {
+  const j = window.__JUCE__;
+  if (j && j.backend) return { live: true, send: (type, p = {}) => j.backend.emitEvent("reverbatim", { type, ...p }) };
+  return { live: false, send: (type, p) => { console.log("bridge", type, p); window.reverbatim.demoHost?.(type, p); } };
+})();
+
+// ---- knobs
+// the groups along the bottom, two rows of three: the first is the reverb itself, the second how it sits with the input.
+// on: the parameter that switches the group; off, it plays as if its knobs stood at the fit
+const GROUPS = [
+  { on: "decayOn", title: "Decay", knobs: { decay: "Decay", lowDecay: "Low decay", damping: "Damping" } },
+  { on: "motionOn", title: "Motion", knobs: { modDepth: "Depth", modRate: "Rate", shimmer: "Shimmer" } },
+  { on: "spaceOn", title: "Space", knobs: { predelay: "Pre-delay", size: "Size" } },
+  { on: "toneOn", title: "Tone & width", knobs: { lowCut: "Low cut", highCut: "High cut", width: "Width" } },
+  { on: "duckOn", title: "Ducking", knobs: { duck: "Amount", duckShorten: "Shorten", duckRelease: "Release" } },
+  { on: "balanceOn", title: "Balance", knobs: { early: "Early", late: "Late" } },
+];
+const HINTS = {
+  mix: "How much reverb against the dry sound, at the same loudness all the way",
+  decay: "How long the reverb rings, at every pitch alike",
+  lowDecay: "How long the bass rings against the rest: up for warmth, down against boom",
+  damping: "How fast the treble dies away: up for a darker tail, down for a brighter one",
+  predelay: "A gap before the reverb starts: keeps the source clear and in front",
+  size: "A larger or a smaller space, with the same decay time",
+  early: "Level of the first reflections, the part played from the IR: up sounds closer",
+  late: "Level of the tail that follows: down for a drier room, up for a wash",
+  lowCut: "Takes the bass out of the reverb, below this frequency: against mud",
+  highCut: "Takes the treble out of the reverb, above this frequency: against hiss and glare",
+  width: "Stereo width of the reverb: 0 is mono, 100 % as it is, 200 % very wide",
+  modDepth: "Slow movement in the tail: a little against metallic ringing, a lot for chorus",
+  modRate: "How fast the tail moves. Needs some Depth to be heard",
+  shimmer: "Shifts part of the tail up an octave on every pass through the reverb: a glow above the sound",
+  duck: "Dips the reverb while the input plays, and lets it bloom in the gaps",
+  duckShorten: "Shortens the decay time while the input plays: the old tail is gone, not only dipped",
+  duckRelease: "How long the reverb takes to come back. Needs some Amount or Shorten",
+  decayOn: "how long it rings, and where",
+  spaceOn: "the room itself",
+  balanceOn: "the reflections against the tail",
+  toneOn: "cuts and stereo width of the reverb",
+  motionOn: "the tail moves and climbs in pitch",
+  duckOn: "the reverb makes way for the input",
+};
+// what Reset sets back to the fit: every knob in a group, and the groups on
+const SHAPE = GROUPS.flatMap((g) => [...Object.keys(g.knobs), g.on]);
+// on the IR only these act: the rest shapes the algorithmic reverb
+const ON_IR = new Set(["mix", "predelay", "lowCut", "highCut", "width", "duck", "duckRelease"]);
+const groupOf = (id) => GROUPS.find((g) => id in g.knobs);
+const groupOn = (g) => (params[g.on]?.value ?? 1) >= 0.5;
+const DIE = `<svg width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3.5" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor">${
+  [[5, 5], [11, 5], [8, 8], [5, 11], [11, 11]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3"/>`).join("")}</g></svg>`;
+const UNDO = `<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 2v4h4M2.3 6A6 6 0 1 1 2 8.5"/></svg>`;
+for (const g of GROUPS) {
+  g.el = document.createElement("div");
+  g.el.className = "group on atFit";
+  g.el.innerHTML = `<div class="head"><span></span><button class="tool undo">${UNDO}</button><button class="tool die">${DIE}</button><button class="sw"></button></div><div class="row">${Object.keys(g.knobs).map((id) => `<div class="knob" data-id="${id}"></div>`).join("")}</div>`;
+  g.el.querySelector("span").textContent = g.title;
+  const sw = g.el.querySelector(".sw"), die = g.el.querySelector(".die"), undo = g.el.querySelector(".undo");
+  sw.setAttribute("aria-label", `${g.title} on or off`);
+  die.setAttribute("aria-label", `Random ${g.title}`);
+  die.addEventListener("click", () => randomise([g]));
+  hintOn(die, () => `Random: new values for ${g.title}, more often near the fit than far from it`);
+  undo.setAttribute("aria-label", `Reset ${g.title}`);
+  undo.addEventListener("click", () => Object.keys(g.knobs).forEach(resetKnob));
+  hintOn(undo, () => `Reset: ${g.title} back to the fit. The other sections stay`);
+  sw.addEventListener("click", () => {
+    if (params[g.on]) turn(g.on, groupOn(g) ? 0 : 1, drawGroups);
+  });
+  hintOn(sw, () => `${g.title}: ${HINTS[g.on]}. ${groupOn(g) ? "Click to hear it without" : "Off: plays as fitted. Click to turn it on"}`);
+  $("knobs").append(g.el);
+}
+function drawGroups() {
+  for (const g of GROUPS) g.el.classList.toggle("on", groupOn(g));
+  drawReset(); drawChart();
+}
+
+// the line under the chart says what the control under the pointer does
+let hint = null;	// () => text
+function setHint(h) { hint = h; drawStats(); }
+function hintOn(el, text) {
+  el.addEventListener("pointerenter", () => setHint(text));
+  el.addEventListener("pointerleave", () => { if (hint === text) setHint(null); });
+}
+function knobHint(id) {
+  const g = groupOf(id), name = params[id]?.name || "";
+  if (listen.ir && !ON_IR.has(id)) return `${name} shapes the algorithmic reverb: not heard while the IR plays`;
+  if (g && !groupOn(g)) return `${name} is not heard: the group ${g.title} is off`;
+  return `${name}: ${HINTS[id][0].toLowerCase()}${HINTS[id].slice(1)}`;
+}
+
+const atDefault = (p) => Math.abs(p.value - p.default) < 1e-4;
+function drawReset() {
+  const atFit = (id) => !params[id] || atDefault(params[id]);
+  $("reset").disabled = SHAPE.every(atFit);
+  for (const g of GROUPS) g.el.classList.toggle("atFit", Object.keys(g.knobs).every(atFit));
+}
+const FROM_DEFAULT = new Set(["size", "decay", "lowDecay", "damping", "width", "highCut"]);
+const ARC = 270;
+function arcPath(r, cx, cy, from, to) {
+  const a0 = (from - 225) * Math.PI / 180, a1 = (to - 225) * Math.PI / 180;
+  const p = (a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  return `M ${p(a0)} A ${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${p(a1)}`;
+}
+// a knob's ring: half the side of its box, and the radius of its arc. The large one is Mix
+function ringOf(el) {
+  const big = el.classList.contains("big"), c = big ? 72 : 44;
+  return { c, r: big ? c - 6.5 : c - 4 };
+}
+function drawKnob(id) {
+  const p = params[id];
+  if (!p || !p.el) return;
+  const v = clamp(p.value);
+  // knobs that go either way from the fit fill from their default (High cut from the top); the rest from zero
+  const mid = FROM_DEFAULT.has(id) ? p.default : 0;
+  const a = Math.min(mid, v) * ARC, b = Math.max(mid, v) * ARC, { c, r } = ringOf(p.el);
+  p.el.querySelector(".val").setAttribute("d", arcPath(r, c, c, a, Math.max(b, a + 0.5)));	// never nothing: a dot where it stands
+  p.el.querySelector(".text").textContent = (p.text || "").replace("-", "\u2212");
+  drawReset();
+}
+// a control moved on the page: it shows at once (draw: how), and the host is told
+function turn(id, value, draw = drawKnob) {
+  params[id].value = value; draw(id); bridge.send("param", { id, value });
+}
+function buildKnob(el) {
+  const id = el.dataset.id;
+  const { c, r } = ringOf(el);
+  el.innerHTML = `<div class="ring"><svg viewBox="0 0 ${2 * c} ${2 * c}"><path class="track" d="${arcPath(r, c, c, 0, ARC)}"/><path class="val" d=""/></svg><div class="text"></div></div><div class="label"></div>`;
+  // drag from anywhere, the number too. A press on the number that does not move is a click on it: type one
+  let press = null;	// {y, v, onText, moved}
+  el.addEventListener("pointerdown", (e) => {
+    const p = params[id]; if (!p || e.button) return;
+    el.setPointerCapture(e.pointerId);
+    press = { y: e.clientY, v: p.value, onText: e.target.classList.contains("text"), moved: false };
+    el.classList.add("held");	// the number stays while a drag leaves the knob
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!press) return;
+    if (!press.moved) {
+      if (Math.abs(e.clientY - press.y) < 3) return;
+      press.moved = true; press.y = e.clientY;
+      bridge.send("gesture", { id, begin: true });
+    }
+    const p = params[id];
+    const v = clamp(press.v + (press.y - e.clientY) * (e.shiftKey ? 0.001 : 0.005));
+    if (v !== p.value) turn(id, v);
+  });
+  const end = (e) => {
+    const was = press; press = null;
+    el.classList.remove("held");
+    if (!was) return;
+    if (was.moved) bridge.send("gesture", { id, begin: false });
+    else if (was.onText && e.type === "pointerup") typeValue(el, id);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("dblclick", () => resetKnob(id));
+  hintOn(el, () => knobHint(id));
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const p = params[id]; if (!p) return;
+    turn(id, clamp(p.value - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.01)));
+  }, { passive: false });
+}
+document.querySelectorAll(".knob").forEach(buildKnob);
+// Enter or a click elsewhere applies, Esc does not. The host reads the text (units, "off") and answers with the value
+function typeValue(el, id) {
+  const p = params[id]; if (!p || el.querySelector("input")) return;
+  const input = document.createElement("input"), was = p.text || "";
+  input.value = was; input.spellcheck = false;
+  const opened = performance.now();
+  let done = false;
+  const close = (apply) => {
+    if (done) return;
+    done = true;
+    const typed = input.value.trim();
+    input.remove();
+    if (apply && typed && typed !== was) bridge.send("text", { id, text: typed });
+  };
+  for (const type of ["dblclick", "wheel"]) input.addEventListener(type, (e) => e.stopPropagation());
+  input.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    if (performance.now() - opened < 400) { e.preventDefault(); close(false); resetKnob(id); }	// the second half of a double-click on the number
+  });
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") close(true);
+    else if (e.key === "Escape") close(false);
+  });
+  input.addEventListener("blur", () => close(true));
+  el.querySelector(".ring").append(input); input.focus(); input.select();
+}
+function resetKnob(id) {
+  const p = params[id]; if (!p || atDefault(p)) return;
+  turn(id, p.default);
+}
+$("reset").innerHTML = `${UNDO}Reset`;
+$("reset").addEventListener("click", () => { SHAPE.forEach(resetKnob); drawGroups(); });
+hintOn($("reset"), () => "Reset: every section back to the fit. Double-click a knob to reset only that one");
+
+// ---- a fit from an older fitter, in a project: it plays as it was made until someone asks for a new one
+const againHint = () => "Fit again: made by an older Reverbatim. A new fit may sound different; knobs stay";
+hintOn($("again"), againHint);
+$("again").addEventListener("click", () => { if (hint === againHint) setHint(null); bridge.send("fitAgain"); });	// the button goes, and no pointerleave comes
+
+// ---- random: the knobs of the sections that are on. Never Mix, Freeze or the switches
+// how far each may go, 0 .. 1 on its knob: short of a tail that is gone, or cuts that leave nothing of it
+const REACH = { decay: [.25, .8], lowDecay: [.15, .9], damping: [.2, .9], predelay: [0, .6], size: [.1, .9], early: [.5, .95], late: [.6, .95],
+  lowCut: [0, .7], highCut: [.4, 1], width: [.2, .9], modDepth: [0, .7], modRate: [.1, .8], shimmer: [0, .4],
+  duck: [0, .75], duckShorten: [0, .7], duckRelease: [.1, .85] };
+function randomise(groups) {
+  for (const g of groups.filter(groupOn)) for (const id of Object.keys(g.knobs)) {
+    const p = params[id]; if (!p) continue;
+    const [lo, hi] = REACH[id], end = lo + Math.random() * (hi - lo) < p.default ? lo : hi;	// the wider side more often
+    turn(id, p.default + (end - p.default) * Math.pow(Math.random(), 1.6));	// near the fit more often than far
+  }
+}
+$("random").innerHTML = `${DIE}Random`;
+$("random").addEventListener("click", () => randomise(GROUPS));
+hintOn($("random"), () => "Random: new values for every section that is on. Mix and Freeze stay");
+
+// ---- A/B
+function drawListen() {
+  $("abAlgo").classList.toggle("on", !listen.ir);
+  $("abIr").classList.toggle("on", listen.ir);
+  $("abIr").disabled = !listen.available;
+  $("abIr").title = listen.available || !fit ? "" : "The IR of this fit is not on this computer: only the fit is";
+  // on the IR, dim what it does not respond to: the reverb's own controls and Freeze
+  document.querySelectorAll(".knob").forEach((el) => {
+    el.classList.toggle("idle", listen.ir && !ON_IR.has(el.dataset.id));
+  });
+  $("freeze").classList.toggle("idle", listen.ir);
+  drawChart();
+}
+$("abAlgo").addEventListener("click", () => { listen.ir = false; drawListen(); bridge.send("listen", { ir: false }); });
+$("abIr").addEventListener("click", () => { if (!listen.available) return; listen.ir = true; drawListen(); bridge.send("listen", { ir: true }); });
+
+hintOn($("cpu"), () => "CPU: what this Reverbatim takes while audio runs. 100 % is one whole core");
+hintOn($("abAlgo"), () => "Algorithmic: listen to the algorithmic reverb, fitted to the IR");
+hintOn($("abIr"), () => "IR: listen to the original, by convolution");
+hintOn($("freeze"), () => listen.ir ? "Freeze holds the algorithmic reverb: not heard while the IR plays" : "Freeze: holds the tail as it is, for as long as it is on");
+const drawFreeze = () => $("freeze").classList.toggle("on", (params.freeze?.value ?? 0) >= 0.5);
+$("freeze").addEventListener("click", () => { if (params.freeze) turn("freeze", params.freeze.value >= 0.5 ? 0 : 1, drawFreeze); });
+
+// ---- chart: seconds over octave bands
+let W = 640, H = 300;	// as large as it is shown: drawChart() asks
+const PADL = 52, PADR = 14, PADT = 32, PADB = 34;
+const LABELS = ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+function niceStep(max) {
+  const raw = max / 5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (raw <= m * mag) return m * mag;
+  return 10 * mag;
+}
+const bandX = (k) => PADL + (W - PADL - PADR) * k / (LABELS.length - 1);
+// the curve through the octaves: a monotone cubic, so it never swings past a measured value
+function slopes(a) {
+  const d = a.slice(1).map((v, k) => v - a[k]), last = d.length;
+  return a.map((_, k) => k === 0 ? d[0] : k === last ? d[last - 1] : d[k - 1] * d[k] <= 0 ? 0 : 2 * d[k - 1] * d[k] / (d[k - 1] + d[k]));
+}
+function curveAt(a, at) {
+  const k = clamp(Math.floor(at), 0, a.length - 2), t = at - k, u = 1 - t, m = slopes(a);
+  return u * u * u * a[k] + 3 * u * u * t * (a[k] + m[k] / 3) + 3 * u * t * t * (a[k + 1] - m[k + 1] / 3) + t * t * t * a[k + 1];
+}
+const readSec = (s) => `${s.toFixed(s < 0.995 ? 2 : 1)} s`;
+const secY = (s, ymax) => PADT + (H - PADT - PADB) * (1 - s / ymax);
+// the curve can be pulled where one control alone decides: 125 Hz is the whole of Low decay, 1 kHz only Decay, 8 kHz is
+// three octaves of Damping. Each solves its control for the decay asked of its band (the arithmetic of effectiveT60)
+const GRIPS = [
+  { k: 2, id: "lowDecay", solve: (s, decay) => s / (fit.fitted[2] * decay) },
+  { k: 5, id: "decay", solve: (s) => s / fit.fitted[5] },
+  { k: 8, id: "damping", solve: (s, decay) => 100 * (1 - Math.cbrt(s / (fit.fitted[8] * decay))) },
+];
+const gripsOn = () => fit && groupOn(GROUPS[0]);
+let hot = null, pull = null, shownMax = 1;	// the grip under the pointer; the one being pulled {grip, y, s, perPx, ymax}
+
+// how close the fit came: a word and the number on the line under the chart, and on a click a card over the chart with what the
+// number is made of, each part on a scale of its own zones and what it is heard as (fit/Match.h, Match.cpp)
+let statsDetail = false;
+function matchLine(m) {
+  return `IR as recorded to ${Math.round(fit.teMs)} ms, then the network \u00b7 match ${m.total.toFixed(2)}: ${m.say}` +
+    (m.total > 1.3 && m.furthest ? `, furthest off in ${m.furthest}` : "");
+}
+// the zones of Match::say(): up to 1 no more off than a second recording of the room, 1.3 very close, 1.8 close, 2.5 near
+const ZONES = [[1, "good", "as close as a second recording"], [1.3, "good", "very close"], [1.8, "mid", "close"], [2.5, "mid", "near"], [Infinity, "bad", "far off"]];
+const zoneOf = (v) => ZONES.find(([to]) => v <= to);
+// the parts, with their weight in the whole (Match::total(): the root of the weighted squares, the weights here as shares)
+const PARTS = [
+  { key: "tone", name: "Tone", w: .45, what: (m) => `Level per third octave and side, all through the decay: colour and fade in one.` +
+    (m.toneDb ? ` ${m.toneDb.toFixed(1)} dB off on average.` : "") + ` Off: brighter, duller or longer at some pitches` },
+  { key: "handOver", name: "Hand-over", w: .2, what: () => `The 90 ms after the network takes over from the IR, at ${Math.round(fit.teMs)} ms. Off: a bump, a dip or a change of colour after the attack` },
+  { key: "stereo", name: "Stereo", w: .25, what: () => `How alike the two sides are, per octave. Off: wider or narrower than the room, at some pitches` },
+  { key: "density", name: "Echo density", w: .1, what: () => `How fast the echoes thicken into a smooth wash. Off: grainy or fluttering, or smoother than the room` },
+  { key: "ringing", name: "Ringing", w: .1, what: () => `Pitches ringing on that the IR does not have; 0 is none. Off: metallic, which some Depth in Motion hides` },
+];
+const SHARE = PARTS.reduce((a, p) => a + p.w, 0);
+// a scale from 0 to _max with its zones [[to, class]], the mark at _v (an arrow at the end when past it), ticks at _ticks
+function scaleHtml(v, max, zones, ticks) {
+  let from = 0, z = "";
+  for (const [to, cls] of zones) { const t = Math.min(to, max); if (t > from) z += `<i class="${cls}" style="width:${(t - from) / max * 100}%"></i>`; from = t; }
+  const at = Math.min(v, max) / max * 100;
+  return `<div class="scaleBox"><div class="scale">${z}</div><b style="left:${at}%"${v > max ? ' class="past"' : ""}></b>` +
+    (ticks ? `<div class="ticks">${ticks.map((t) => `<span style="left:${t / max * 100}%">${t}</span>`).join("")}</div>` : "") + `</div>`;
+}
+// the decay per octave against the IR: within 5 % is below what ears tell apart (the just noticeable difference of ISO 3382)
+const DECAY_ZONES = [[5, "good", "inaudible"], [10, "mid", "just audible"], [Infinity, "bad", "audible"]];
+let cardShown = "";	// what the card was last drawn from: drawStats() runs on every frame of the chart
+function drawMatchCard(open) {
+  const card = $("matchCard");
+  card.hidden = !open;
+  if (!open) { cardShown = ""; return; }
+  const key = JSON.stringify([fit.match, fit.worstPct, fit.teMs]);
+  if (key === cardShown) return;
+  cardShown = key;
+  const m = fit.match, [, cls, word] = zoneOf(m.total);
+  const rows = PARTS.map((p) => {
+    const v = m[p.key] ?? 0, [, c, w] = zoneOf(v);
+    const say = p.key === "ringing" && v < 0.005 ? "none added" : v <= 1 ? "like a 2nd take" : w;
+    return `<div class="name">${p.name}<small>${Math.round(p.w / SHARE * 100)} %</small></div>${scaleHtml(v, 3, ZONES)}` +
+      `<div class="val"><b>${v.toFixed(2)}</b><span class="${c}">${say}</span></div><div class="what">${p.what(m)}</div>`;
+  }).join("");
+  const pct = fit.worstPct, [, dc, dw] = DECAY_ZONES.find(([to]) => pct <= to);
+  const decay = `<div class="name">Decay time<small>own scale</small></div>${scaleHtml(pct, 15, DECAY_ZONES)}` +
+    `<div class="val"><b>${pct < 0.05 ? "0.0" : pct.toFixed(1)} %</b><span class="${dc}">${dw}</span></div>` +
+    `<div class="what">The worst octave against the IR's dots on the chart. Within 5 % ears cannot tell</div>`;
+  card.innerHTML = `<div class="top"><div><span class="big ${cls}">${m.total.toFixed(2)}</span><span class="say ${cls}">${word}</span></div>` +
+    `<div class="overall">${scaleHtml(m.total, 3, ZONES, [1, 1.3, 1.8, 2.5])}</div>` +
+    `<p class="lead">Lower is closer. 1 is as far apart as two recordings of the same room (a tail is noise): below it there is nothing more to hear. ` +
+    `Up to 1.3 is very close, past 2.5 another room. Each part on the same scale, with its share:</p>` +
+    `<button class="close" id="matchClose">Close</button></div>` +
+    `<div class="parts">${rows}${decay}</div>`;
+  $("matchClose").addEventListener("click", () => { statsDetail = false; drawStats(); $("stats").focus(); });
+}
+function drawStats() {
+  const el = $("stats");
+  el.classList.toggle("hint", !!hint);
+  const more = !hint && !!fit?.match && !listen.ir && !fit.freeze && !(sample.on && !sample.heard && !tour);
+  el.classList.toggle("more", more);
+  el.tabIndex = more ? 0 : -1;
+  if (more) el.setAttribute("role", "button"); else el.removeAttribute("role");
+  if (more) el.setAttribute("aria-expanded", String(statsDetail)); else el.removeAttribute("aria-expanded");
+  el.removeAttribute("title");	// it says "details" itself; a tooltip would outlive the click that changes it
+  // the card stays while a hint takes the line; not while the fit runs, nor on the IR or frozen, where the match says nothing
+  drawMatchCard(statsDetail && !!fit?.match && !listen.ir && !fit.freeze && !watch.on && !(sample.on && !sample.heard && !tour));
+  if (hint) { el.textContent = hint(); return; }
+  if (sample.on && !sample.heard && !tour) { el.textContent = noAudio(); return; }	// the card says it in the introduction
+  if (!fit) { el.textContent = ""; return; }
+  const worst = fit.worstPct < 0.05 ? "0.0" : fit.worstPct.toFixed(1);
+  el.textContent = listen.ir ? "The IR itself plays. Only the knobs that are not dimmed act on it" :
+    fit.freeze ? "Frozen: the tail holds as it is" :
+    fit.match ? matchLine(fit.match) + (more ? (statsDetail ? " \u00b7 hide details" : " \u00b7 details") : "") :
+    `IR as recorded to ${Math.round(fit.teMs)} ms, then the network \u00b7 decay within ${worst} % in every measured octave`;
+}
+const toggleStats = () => { if ($("stats").classList.contains("more")) { statsDetail = !statsDetail; drawStats(); } };
+$("stats").addEventListener("click", toggleStats);
+$("stats").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStats(); } });
+function drawChart() {
+  const svg = $("chart");
+  drawStats();
+  if (!fit) { svg.innerHTML = ""; return; }
+  W = svg.clientWidth || W; H = svg.clientHeight || H;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const n = fit.target.length;
+  const x = bandX;
+  let top = 0;
+  for (let k = 0; k < n; ++k) top = Math.max(top, fit.target[k], fit.model[k], fit.fitted[k]);
+  top *= 1.25;	// room to pull the curve up
+  let step = niceStep(top), ymax = Math.ceil(top / step) * step || 1;
+  // while the curve is pulled the axis stays, so the line keeps to the pointer, until the point pulled leaves it
+  if (pull && fit.model[pull.grip.k] <= pull.ymax) { ymax = pull.ymax; step = niceStep(ymax); }
+  shownMax = ymax;
+  const y = (s) => secY(s, ymax);
+  let g = "";
+  for (let s = 0; s <= ymax + 1e-9; s += step)
+    g += `<line class="grid" x1="${PADL}" x2="${W - PADR}" y1="${y(s)}" y2="${y(s)}"/><text x="0" y="${y(s) + 5}">${+s.toFixed(2)} s</text>`;
+  for (let k = 0; k < n; ++k) g += `<text x="${x(k)}" y="${H - 8}" text-anchor="middle">${LABELS[k]}${k ? "" : " Hz"}</text>`;
+  const line = (arr) => {
+    const m = slopes(arr), q = (at, v) => `${x(at).toFixed(1)} ${y(v).toFixed(1)}`;
+    return arr.map((v, k) => k ? `C${q(k - 2 / 3, arr[k - 1] + m[k - 1] / 3)} ${q(k - 1 / 3, v - m[k] / 3)} ${q(k, v)}` : `M${q(0, v)}`).join("");
+  };
+  // what plays, as it dies away: one layer for every 10 dB of the 60 that the decay time counts
+  svg.classList.toggle("onIr", listen.ir);
+  const heard = listen.ir ? fit.target : fit.model;
+  for (let q = 6; q >= 1; --q) g += `<path class="step" d="${line(heard.map((v) => v * q / 6))}L${x(n - 1)} ${y(0)}L${x(0)} ${y(0)}Z"/>`;
+  const changed = fit.model.some((v, k) => Math.abs(v - fit.fitted[k]) > 1e-3 * Math.max(1, v));
+  if (listen.ir) g += `<path class="heard" d="${line(fit.target)}"/>`;
+  else if (changed) g += `<path class="fitted" d="${line(fit.fitted)}"/>`;
+  g += `<path class="model" d="${line(fit.model)}"/>`;
+  if (gripsOn()) for (const q of GRIPS) {
+    const v = fit.model[q.k], gx = x(q.k), gy = y(v), lean = y(fit.model[q.k + 1]) - y(fit.model[q.k - 1]);	// the number on the side the curve falls to
+    g += `<circle class="grip${q === (pull ? pull.grip : hot) ? " hot" : ""}" cx="${gx}" cy="${gy}" r="9"/>
+      ${tour?.step === "pull" && !tour.done && q.k === 5 ? `<circle class="call" cx="${gx}" cy="${gy}" r="9"/>` : ""}
+      <text class="read" x="${gx + (lean > 30 ? 4 : lean < -30 ? -4 : 0)}" y="${gy - 17}" text-anchor="${lean > 30 ? "start" : lean < -30 ? "end" : "middle"}">${readSec(v)}</text>`;
+  }
+  for (let k = 0; k < n; ++k)
+    g += `<circle class="ir${fit.valid[k] ? "" : " weak"}" cx="${x(k)}" cy="${y(fit.target[k])}" r="5"><title>${LABELS[k]} Hz: IR ${fit.target[k].toFixed(2)} s, algorithmic ${fit.model[k].toFixed(2)} s${fit.valid[k] ? "" : " (too little decay above the noise to measure: filled in)"}</title></circle>`;
+  svg.innerHTML = g;
+}
+
+// ---- pulling the curve
+function chartPoint(e) {
+  const b = $("chart").getBoundingClientRect();	// as scaled by fitStage()
+  return { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height };
+}
+function gripAt(p) {
+  if (!gripsOn()) return null;
+  const at = clamp((p.x - PADL) / (W - PADL - PADR) * (LABELS.length - 1), 0, LABELS.length - 1);
+  if (p.x < PADL - 10 || Math.abs(p.y - secY(curveAt(fit.model, at), shownMax)) > 16) return null;
+  return GRIPS.reduce((a, b) => Math.abs(b.k - at) < Math.abs(a.k - at) ? b : a);
+}
+const gripHint = () => `${knobHint((pull ? pull.grip : hot).id)} \u00b7 ${params[(pull ? pull.grip : hot).id]?.text || ""}`;
+function setHot(q) {
+  if (q === hot) return;
+  hot = q;
+  $("chart").classList.toggle("hot", !!q);
+  if (q) hint = gripHint; else if (hint === gripHint) hint = null;
+  drawChart();
+}
+$("chart").addEventListener("pointerdown", (e) => {
+  const p = chartPoint(e);
+  setHot(gripAt(p));
+  if (!hot || !params[hot.id]) return;
+  $("chart").setPointerCapture(e.pointerId);
+  pull = { grip: hot, y: p.y, s: fit.model[hot.k], perPx: shownMax / (H - PADT - PADB), ymax: shownMax };
+  bridge.send("gesture", { id: hot.id, begin: true });
+});
+$("chart").addEventListener("pointermove", (e) => {
+  const p = chartPoint(e);
+  if (!pull) { setHot(gripAt(p)); return; }
+  if (!fit || p.y === pull.y && !pull.moved) return;
+  pull.moved = true;	// a click alone changes nothing
+  const s = Math.max(0.01, pull.s + (pull.y - p.y) * pull.perPx);
+  const v = pull.grip.solve(s, fit.model[5] / fit.fitted[5]);
+  if (Number.isFinite(v)) bridge.send("plain", { id: pull.grip.id, value: v });	// the host answers with the knob and the curve
+});
+function endPull(e) {
+  if (!pull) return;
+  bridge.send("gesture", { id: pull.grip.id, begin: false });
+  pull = null;
+  drawChart();
+  setHot(gripAt(chartPoint(e)));
+}
+$("chart").addEventListener("pointerup", endPull);
+$("chart").addEventListener("pointercancel", endPull);
+$("chart").addEventListener("pointerleave", () => { if (!pull) setHot(null); });
+$("chart").addEventListener("dblclick", (e) => { const q = gripAt(chartPoint(e)); if (q) resetKnob(q.id); });
+
+// ---- overlay
+function drawOverlay() {
+  const ov = $("overlay"), dragging = document.body.classList.contains("dragging");
+  const show = dragging || status.state === "failed" || !fit && status.state !== "fitting";
+  ov.classList.toggle("hidden", !show);
+  const small = $("ovSmall");
+  small.className = "";
+  if (dragging) { $("ovBig").textContent = "Drop to fit"; small.textContent = "The first file is measured and fitted."; $("ovButton").style.display = "none"; return; }
+  $("ovButton").textContent = fit ? "Back" : "Load IR\u2026";
+  $("ovButton").style.display = "";
+  if (status.state === "failed") { $("ovBig").textContent = "Could not fit this one"; small.textContent = status.text; small.className = "err"; return; }
+  if (status.state === "unreadable") {
+    $("ovBig").textContent = "This version cannot read the project's fit";
+    small.textContent = `${status.text.charAt(0).toUpperCase()}${status.text.slice(1)}. It stays in the project as it is, until you load an IR or choose a space.`;
+    small.className = "err"; return;
+  }
+  $("ovBig").textContent = "Drop an impulse response here";
+  small.textContent = "WAV, AIFF, FLAC or Ogg, mono or stereo. Reverbatim measures how it decays in every octave and fits an algorithmic reverb to it: no tuning by ear. Or choose a space at the top left.";
+}
+$("ovButton").addEventListener("click", () => {
+  if (status.state === "failed" && fit) { status = { state: "ready", progress: 1, text: "" }; drawOverlay(); }
+  else bridge.send("loadIr");
+});
+$("load").addEventListener("click", () => bridge.send("loadIr"));
+
+// ---- while it fits: the chart draws itself, from what the host says of the fit as it goes (setFitView: the IR's decay per
+// octave, then every network tried, with the decay of its best pass). Kept quiet on purpose: only what says how the fit is
+// going. The measured octaves fade in. Each network still in is a faint curve that moves as its passes come in; the one ahead
+// is solid, with a dashed line to every octave it is still off, and an octave it comes within 4 % of has a ring. A network the
+// better half goes on without fades. When the fit is there the curve eases onto it and drawChart() has it
+const LOCK_IN = 0.04, LOCK_OUT = 0.05, FINALE = 0.6;
+const ease3 = (t) => 1 - Math.pow(1 - clamp(t), 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${clamp(a)})`; };
+const COLOR = {};
+for (const c of ["bg", "line", "track", "ink", "soft", "ir", "rev", "err"]) COLOR[c] = getComputedStyle(document.documentElement).getPropertyValue(`--${c}`).trim();
+const FONT = getComputedStyle(document.body).fontFamily;
+// the same numbers for the same seed (the made-up fit of index.html#fitting)
+const seeded = (seed) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const now = () => performance.now() / 1000;
+let view = null;	// as the host last sent it
+// shown: the picture is up (a fit fetched from the library is there before it would be); nets: id -> what is drawn of that network
+const watch = { on: false, shown: false, from: 0, measuredAt: 0, netsFrom: 0, ym: 4, zoom: 1, p: 0, last: 0, nets: new Map(), lockAt: [], finale: null, raf: 0, hud: "" };
+
+function startWatch() {
+  Object.assign(watch, { on: true, shown: false, from: now(), measuredAt: 0, netsFrom: 0, ym: fit ? shownMax : 4, zoom: 1, p: 0, last: now(),
+    nets: new Map(), lockAt: LABELS.map(() => -1), finale: null, hud: "" });
+  view = null;
+  if (!watch.raf) watch.raf = requestAnimationFrame(tick);
+}
+// the chart again: at once, and the picture fades from over it
+function endWatch() {
+  if (!watch.on) return;
+  watch.on = false;
+  watch.finale = null;
+  $("chart").classList.remove("away");
+  $("hud").hidden = true;
+  $("watch").classList.add("gone");
+  setTimeout(() => { if (!watch.on) $("watch").hidden = true; }, 300);
+}
+function tick() {
+  watch.raf = 0;
+  if (!watch.on) return;
+  drawWatch(now());
+  watch.raf = requestAnimationFrame(tick);
+}
+function watchStatus(was) {
+  if (status.state === "fitting" && (was !== "fitting" || !watch.on)) startWatch();
+  else if (status.state !== "fitting" && !watch.finale) endWatch();	// cancelled, failed, or something else was asked for
+}
+// the fit has come: the one the picture is of (the same IR), or something asked for meanwhile
+function watchFit() {
+  if (!watch.on || !watch.shown || !fit || !view || watch.finale) return;
+  if (!fit.target.every((v, k) => Math.abs(v - view.target[k]) <= 1e-9 * Math.max(1, v))) return;
+  watch.finale = { at: now(), from: null };
+}
+function watchView(v) {
+  const t = now();
+  if (!v) { if (watch.on && !watch.finale && view) startWatch(); return; }	// a new fit began: from the start
+  if (!view) {
+    watch.measuredAt = t;
+    watch.netsFrom = t;
+  }
+  view = v;
+  for (const s of v.searches) {
+    let n = watch.nets.get(s.id);
+    if (!n) watch.nets.set(s.id, n = { id: s.id, to: null, outAt: 0, outCurve: null });
+    if (s.passes > 0 && n.to && t < n.at) n.to = s.t60.slice();	// still to rise: it rises to the latest
+    else if (s.passes > 0 && (!n.to || s.t60.some((x, k) => x !== n.to[k]))) {
+      n.from = n.to ? netCurve(n, t) : s.t60.map(() => 0);	// the first time it grows up out of the floor
+      if (!n.to) n.rise = Math.max(t, watch.netsFrom);
+      n.dur = n.to ? 0.35 : 0.6;
+      n.at = n.to ? t : Math.max(t, watch.netsFrom);
+      n.to = s.t60.slice();
+    }
+    n.score = s.score;
+    n.passes = s.passes;
+    n.in = s.in;
+    if (!s.in && !n.outAt) { n.outAt = t; n.outCurve = n.to ? netCurve(n, t) : null; }
+  }
+}
+const netCurve = (n, t) => n.from.map((v, k) => lerp(v, n.to[k], still.matches ? 1 : ease3((t - n.at) / n.dur)));
+// The networks differ from the IR, and from each other, by a few percent: on the chart a pixel or two. So what each is off
+// by is drawn larger (watch.zoom, as large as it takes to see them apart, and said on the chart); the dots stay where they are.
+// Past 40 % it is drawn ever less larger, so that one far off stays on the chart
+const magnify = (arr, zoom) => arr.map((v, k) => view.target[k] * (1 + 0.4 * Math.tanh(zoom * (v / view.target[k] - 1) / 0.4)));
+// as drawn: growing up out of the floor at 1x, then as far off as zoomed
+const shown = (n, t, curve = netCurve(n, t)) => magnify(curve, lerp(1, watch.zoom, still.matches ? 1 : ease3((t - n.rise) / 0.6)));
+function leader() {
+  let best = null;
+  for (const n of watch.nets.values()) if (n.in && n.to && (!best || n.score < best.score)) best = n;
+  return best;
+}
+// the axis as drawChart() makes it for these values: its step, and its top
+function axisFor(...arrays) {
+  const top = Math.max(...arrays.flat()) * 1.25, step = niceStep(top);
+  return { step, ymax: Math.ceil(top / step) * step || 1 };
+}
+// the curve through the octaves, as drawChart() draws it
+function trace(c, arr, y) {
+  const m = slopes(arr);
+  c.beginPath();
+  c.moveTo(bandX(0), y(arr[0]));
+  for (let k = 1; k < arr.length; ++k) c.bezierCurveTo(bandX(k - 2 / 3), y(arr[k - 1] + m[k - 1] / 3), bandX(k - 1 / 3), y(arr[k] - m[k] / 3), bandX(k), y(arr[k]));
+}
+function line(c, arr, y, color, width, alpha) {
+  if (alpha <= 0) return;
+  c.globalAlpha = clamp(alpha); c.strokeStyle = color; c.lineWidth = width; trace(c, arr, y); c.stroke(); c.globalAlpha = 1;
+}
+function words(c, text, x, y, color, alpha, align = "center") {
+  if (alpha <= 0) return;
+  c.globalAlpha = clamp(alpha); c.fillStyle = color; c.textAlign = align; c.fillText(text, x, y); c.globalAlpha = 1;
+}
+function drawWatch(t) {
+  const cv = $("watch"), svg = $("chart"), n = LABELS.length;
+  if (!watch.shown) {
+    if (!view && t - watch.from < 0.25) return;	// a fit from the library comes as quick as that: nothing to show
+    watch.shown = true;
+    cv.hidden = false; cv.classList.remove("gone");
+    $("hud").hidden = false; $("hud").style.opacity = "";
+    svg.classList.add("away");
+  }
+  W = svg.clientWidth || W; H = svg.clientHeight || H;
+  const px = cv.getBoundingClientRect().width / W * (devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * px) || cv.height !== Math.round(H * px)) { cv.width = Math.round(W * px); cv.height = Math.round(H * px); }
+  const c = cv.getContext("2d");
+  c.setTransform(px, 0, 0, px, 0, 0);
+  c.clearRect(0, 0, W, H);
+  c.lineCap = "round"; c.lineJoin = "round"; c.font = `500 15px ${FONT}`;
+  const dt = Math.min(0.1, t - watch.last), quick = still.matches;
+  watch.last = t;
+  const fin = watch.finale && t >= watch.finale.at ? t - watch.finale.at : -1;
+  if (fin >= 0 && !watch.finale.from) { const l = leader(); watch.finale.from = l && view ? shown(l, t) : fit.fitted; }
+  // the axis: as high as the chart will need, easing there
+  const axis = fin >= 0 ? axisFor(fit.target, fit.model, fit.fitted) : view ? axisFor(view.target) : { step: niceStep(watch.ym), ymax: watch.ym };
+  watch.ym += (axis.ymax - watch.ym) * (quick ? 1 : Math.min(1, dt * 5));
+  if (Math.abs(axis.ymax - watch.ym) < 1e-4 * axis.ymax) watch.ym = axis.ymax;
+  const y = (s) => secY(s, watch.ym);
+  c.strokeStyle = COLOR.line; c.lineWidth = 1; c.fillStyle = COLOR.soft; c.textAlign = "left";
+  for (let s = 0; s <= watch.ym + 1e-9; s += axis.step) {
+    c.beginPath(); c.moveTo(PADL, y(s)); c.lineTo(W - PADR, y(s)); c.stroke();
+    c.fillText(`${+s.toFixed(2)} s`, 0, y(s) + 5);
+  }
+  c.textAlign = "center";
+  for (let k = 0; k < n; ++k) c.fillText(`${LABELS[k]}${k ? "" : " Hz"}`, bandX(k), H - 8);
+  if (!view) { hud(""); progress(c, t, dt); return; }
+
+  const target = view.target, valid = view.valid;
+  // zoomed so the networks stand apart: what they are typically off by (the median, every network and octave) drawn as 8 %.
+  // On a hall they all match the decay to a few tenths of a percent (what tells them apart is tone and width): up to 50x then.
+  // At the end back to 1x
+  const offs = [];
+  for (const net of watch.nets.values())
+    if (net.in && net.to && t >= net.at) for (let k = 0; k < n; ++k) if (valid[k]) offs.push(Math.abs(net.to[k] / target[k] - 1));
+  offs.sort((a, b) => a - b);
+  const typical = offs.length ? offs[Math.floor(offs.length / 2)] : 0;
+  const zoomTo = fin >= 0 || !typical ? 1 : clamp(0.08 / typical, 1, 50);
+  watch.zoom += (zoomTo - watch.zoom) * (quick ? 1 : Math.min(1, dt * 2));
+
+  // the networks: faint, one that fell out fades
+  const lead = leader(), fade = fin >= 0 ? 1 - clamp(fin / 0.3) : 1;
+  for (const net of watch.nets.values()) {
+    if (!net.to || t < net.at || net === lead) continue;
+    if (net.outAt) {
+      const d = t - net.outAt;
+      if (net.outCurve && d < 0.3 && !quick && net.outAt >= net.rise) line(c, magnify(net.outCurve, watch.zoom), y, COLOR.rev, 1.5, 0.35 * (1 - d / 0.3));
+      continue;
+    }
+    line(c, shown(net, t), y, COLOR.rev, 1.5, 0.35 * fade);
+  }
+  // the one ahead; once the fit has come, from it to what the controls make of it
+  const heard = fin >= 0 ? (listen.ir ? fit.target : fit.model) : null;
+  const leadCurve = fin >= 0 ? watch.finale.from.map((v, k) => lerp(v, heard[k], quick ? 1 : ease3(fin / 0.4))) : lead && t >= lead.at ? shown(lead, t) : null;
+  // how close, judged by the network's own numbers, not by the curve on its way to them: within 4 % an octave is in (and stays,
+  // unless it leaves by more than 5 %)
+  const judged = fin >= 0 ? heard : leadCurve && lead.to;
+  let off = 0;
+  for (let k = 0; k < n; ++k) {
+    if (!valid[k] || !leadCurve) continue;
+    const e = Math.abs(judged[k] / target[k] - 1);
+    off = Math.max(off, e);
+    if (fin >= 0 || watch.lockAt[k] < 0 && e < LOCK_IN) watch.lockAt[k] = t;
+    else if (watch.lockAt[k] >= 0 && e > LOCK_OUT) watch.lockAt[k] = -1;
+  }
+  if (leadCurve) {
+    line(c, leadCurve, y, COLOR.rev, 2.5, 1);
+    c.setLineDash([2, 4]); c.strokeStyle = rgba(COLOR.soft, 0.6); c.lineWidth = 1.5;
+    for (let k = 0; k < n; ++k) {
+      if (!valid[k] || watch.lockAt[k] >= 0 || Math.abs(y(leadCurve[k]) - y(target[k])) < 3) continue;
+      c.beginPath(); c.moveTo(bandX(k), y(target[k])); c.lineTo(bandX(k), y(leadCurve[k])); c.stroke();
+    }
+    c.setLineDash([]);
+  }
+  // the octaves as measured, a ring on those within 4 %
+  c.globalAlpha = quick ? 1 : clamp((t - watch.measuredAt) / 0.25);
+  for (let k = 0; k < n; ++k) {
+    const x = bandX(k), ty = y(target[k]);
+    if (watch.lockAt[k] >= 0) { c.strokeStyle = COLOR.rev; c.lineWidth = 1.5; c.beginPath(); c.arc(x, ty, 9, 0, 2 * Math.PI); c.stroke(); }
+    c.beginPath(); c.arc(x, ty, 5, 0, 2 * Math.PI);
+    if (valid[k]) { c.fillStyle = COLOR.ir; c.fill(); c.strokeStyle = COLOR.bg; c.lineWidth = 2; c.stroke(); }
+    else { c.fillStyle = COLOR.bg; c.fill(); c.strokeStyle = COLOR.ir; c.lineWidth = 1.5; c.stroke(); }
+  }
+  c.globalAlpha = 1;
+
+  // what the zoom is, where the curves seldom are: top right
+  if (leadCurve && fin < 0) words(c, `differences from the IR drawn ${Math.round(watch.zoom)}x`, W - PADR, PADT + 22, COLOR.soft, clamp(watch.zoom - 1.5), "right");
+  // the line above: what it does, how close it is, and every network
+  const firm = valid.filter(Boolean).length, locked = watch.lockAt.filter((v) => v >= 0).length;
+  if (!leadCurve) hud(`${n} octaves measured`);
+  else {
+    const pips = view.searches.length > 1 ? `<span class="pips">${[...watch.nets.values()].sort((a, b) => a.id - b.id).map((net) =>
+      `<i class="${net.outAt ? "o" : net === lead ? "l" : net.to ? "" : "w"}"></i>`).join("")}</span>` : "";
+    hud(`<b>${locked}</b> of ${firm} octaves within 4 % &middot; off by <b>${Math.round(off * 100)} %</b>${pips}`);
+  }
+  if (fin >= 0) $("hud").style.opacity = `${1 - clamp(fin / FINALE)}`;
+  progress(c, t, dt, fin >= 0 ? 1 - clamp(fin / FINALE) : 1);
+  if (fin >= FINALE) endWatch();
+}
+function hud(stat) {
+  const key = `${status.text}|${stat}`;
+  if (key === watch.hud) return;
+  watch.hud = key;
+  $("hudText").textContent = status.text;
+  $("hudStat").innerHTML = stat;
+}
+// how far it has got: a hairline along the top of the chart
+function progress(c, t, dt, alpha = 1) {
+  watch.p += (status.progress - watch.p) * (still.matches ? 1 : Math.min(1, dt * 6));
+  if (alpha <= 0) return;
+  const y = PADT - 0.5, x = lerp(PADL, W - PADR, watch.p);
+  c.globalAlpha = alpha;
+  c.strokeStyle = COLOR.track; c.lineWidth = 2; c.beginPath(); c.moveTo(PADL, y); c.lineTo(W - PADR, y); c.stroke();
+  c.strokeStyle = COLOR.rev; c.beginPath(); c.moveTo(PADL, y); c.lineTo(x, y); c.stroke();
+  c.globalAlpha = 1;
+}
+$("hudCancel").addEventListener("click", () => bridge.send("cancel"));
+
+// ---- the menu: the spaces Reverbatim comes with, and the saved fits
+let fits = [], spaces = [];	// names; {id, name, place, credit}
+function drawName() {
+  $("fitName").textContent = fit ? fit.name : fits.length || spaces.length ? "Choose a space" : "Reverbatim";
+  $("name").disabled = !fits.length && !spaces.length;
+  for (const b of $("menu").querySelectorAll("button"))	// a saved fit may have the name of a space
+    b.classList.toggle("on", !!fit && (fit.factory ? b.dataset.space === fit.factory : !b.dataset.space && b.textContent === fit.name));
+}
+function openMenu(on) {
+  $("menu").hidden = !on;
+  if (on) $("menu").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+}
+$("name").addEventListener("click", () => openMenu($("menu").hidden));
+$("menu").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  openMenu(false);
+  if (b.dataset.space) bridge.send("loadFactory", { id: b.dataset.space }); else bridge.send("loadFit", { name: b.textContent });
+});
+const openSamples = (on) => { $("samples").hidden = !on; };
+addEventListener("pointerdown", (e) => {
+  if (!$("pick").contains(e.target)) openMenu(false);
+  if (!$("sample").contains(e.target)) openSamples(false);
+}, true);
+// not while the pointer is on it: on Linux, pressing the button in an embedded page blurs it, and the menu would go before the click
+addEventListener("blur", () => { if (!$("pick").matches(":hover")) openMenu(false); if (!$("sample").matches(":hover")) openSamples(false); });
+hintOn($("name"), () => {
+  const s = fit && spaces.find((x) => x.id === fit.factory);
+  return s ? `${s.place}. ${s.credit}` : "Spaces: those that come with Reverbatim, and the fits made on this computer";
+});
+
+// ---- the sample: a dry loop in place of the input, to try the reverb without a track. One of three, in the order of the host
+let sample = { on: false, heard: true, standalone: false, which: 0 };
+const SAMPLES = ["Piano", "Drums", "Vocal"].map((name, which) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.addEventListener("click", () => { openSamples(false); hint = null; sample.which = which; playSample(true, which); });
+  hintOn(b, () => `${name}: the sample to try the reverb with`);
+  $("samples").append(b);
+  return b;
+});
+const PLAY = `<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M3 1.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5z"/></svg>`;
+const STOP = `<svg width="14" height="14" viewBox="0 0 14 14"><rect fill="currentColor" x="2" y="2" width="10" height="10" rx="1.5"/></svg>`;
+const noAudio = () => sample.standalone ? "No audio is running: choose an audio device under Options, at the top of the window" :
+  "No audio is running: press play in your host, and check that Reverbatim is not bypassed";
+function drawSample() {
+  const own = !!tour && tour.step !== "yours";	// the introduction has its own
+  $("which").hidden = document.querySelector("#sample .rule").hidden = own;
+  if (own) openSamples(false);
+  $("which").firstElementChild.textContent = SAMPLES[sample.which]?.textContent || "";
+  SAMPLES.forEach((b, i) => { b.classList.toggle("on", i === sample.which); b.setAttribute("aria-pressed", i === sample.which); });
+  $("play").innerHTML = sample.on ? STOP : PLAY;
+  $("play").classList.toggle("on", sample.on);
+  $("play").setAttribute("aria-label", sample.on ? "Stop the sample" : "Play the sample");
+  drawStats();
+}
+function playSample(on, which) { sample.on = on; sample.heard = true; drawSample(); bridge.send("sample", which === undefined ? { on } : { on, which }); }
+$("play").addEventListener("click", () => { openSamples(false); playSample(!sample.on); });
+$("which").addEventListener("click", () => openSamples($("samples").hidden));
+hintOn($("which"), () => "Sample: piano, drums or vocal. Choosing one plays it");
+hintOn($("play"), () => sample.on && !sample.heard ? noAudio() : sample.on ? "Stop the sample: the input is heard again" :
+  "Play: a dry sample in place of the input, to try the reverb without a track");
+
+// ---- the introduction. Up to its last step it plays on a demo of its own, over the project: nothing in here can change that.
+// A step: what is lit (and answers), the text (HTML), and done(): what it asks for has been done. Next goes on either way
+let tour = null;	// {step, done, ir: heard it, was: the controls as the step found them, auto: not asked for}
+const ABOUT = { decayOn: "How long it rings", motionOn: "Movement and shimmer", spaceOn: "Pre-delay and room size",
+  toneOn: "Cuts and stereo width", duckOn: "Makes way for the input", balanceOn: "Reflections against tail" };
+const STEPS = {
+  welcome: { title: "Welcome to Reverbatim", next: `${PLAY}Play`, go: true,
+    text: () => `Reverbatim turns an <b class="ir">impulse response</b> into a fully editable <b>algorithmic reverb</b>. Hear it in about a minute.` },
+  compare: { title: "Compare IR and Algorithmic", lit: () => document.querySelector(".seg"),
+    done: () => { if (listen.ir) tour.ir = true; return tour.ir && !listen.ir; },
+    text: () => tour.done ? "They should sound alike, but the <b>algorithmic version</b> can be edited." : listen.ir ? `This is the <b class="ir">original impulse response</b>. Now click <b>Algorithmic</b>.` :
+      `This is a concert hall. Click <b class="ir">IR</b> for the original impulse response, then <b>Algorithmic</b> for the version you can edit.` },
+  pull: { title: "Pull the curve", lit: () => $("chartBox"),
+    done: () => !!fit && fit.model[5] > 1.2 * fit.fitted[5],
+    text: () => tour.done ? `Now it rings <b>${readSec(fit.model[5])}</b>. The knobs below shape the rest.` :
+      "The line is how long the hall rings, from bass to treble. Pull the <b>middle ring</b> up." },
+  shape: { title: "Shape the rest", lit: () => $("sections"),
+    done: () => SHAPE.some((id) => Math.abs((params[id]?.value ?? 0) - tour.was[id]) > 0.004),	// more than the host's rounding
+    text: () => (tour.done ? "Point at a knob to read what it does. <b>Reset</b> brings the hall back as it was." : "Turn any <b>knob</b>, or click <b>Random</b> for a new sound.") +
+      `<dl>${GROUPS.map((g) => `<div><dt>${g.title.replace("&", "&amp;")}</dt><dd>${ABOUT[g.on]}</dd></div>`).join("")}</dl>` },
+  yours: { title: "Now yours", next: "Done", go: true, lit: () => $("source"),
+    text: () => "<b>Choose a space</b> at the top left, or <b>load an impulse response</b> of your own. The sample goes on, to try them." },
+};
+const ORDER = Object.keys(STEPS);
+function showStep(step, auto = false) {
+  tour = { step, done: false, ir: false, was: Object.fromEntries(SHAPE.map((id) => [id, params[id]?.value ?? 0])), auto };
+  hint = null;
+  openMenu(false);
+  drawTour();
+}
+function drawTour() {
+  const s = tour && STEPS[tour.step], lit = litNow(), from = tour && !$("card").hidden && boxOf($("card"));
+  $("stage").classList.toggle("locked", !!tour && tour.step !== "yours");
+  $("stage").classList.toggle("yours", tour?.step === "yours");
+  drawSample();
+  document.querySelectorAll(".lit").forEach((e) => e.classList.toggle("lit", e === lit));
+  lit?.classList.add("lit");
+  if (tour) {
+    $("card").dataset.step = tour.step;
+    $("cardTitle").textContent = s.title;
+    $("cardCount").innerHTML = `<b>${ORDER.indexOf(tour.step) + 1}</b> of ${ORDER.length}`;
+    $("cardNext").innerHTML = s.next || "Next";
+    $("cardSkip").hidden = tour.step === "yours";
+    drawCard(false);
+    if (from) moveCard(from, true);
+    else $("light").getBoundingClientRect();	// it opens: in place before it shows, not on its way from where it was last
+  }
+  $("light").hidden = $("card").hidden = !tour;	// closed, they fade out as they were
+  drawChart();
+}
+// a box in the units of the stage, where it is now: also halfway a move
+function boxOf(el) {
+  const a = $("stage").getBoundingClientRect(), b = el.getBoundingClientRect(), k = a.width / $("stage").offsetWidth;
+  return { left: (b.left - a.left) / k, top: (b.top - a.top) / k, width: b.width / k, height: b.height / k };
+}
+// the card has its new place and text: it goes there from where it was. Another step: its words fade in on the way
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let move = null, fades = [];
+function moveCard(from, step) {
+  move?.cancel();
+  if (step) fades.forEach((f) => f.cancel());
+  const card = $("card"), to = boxOf(card);
+  if (still.matches || !card.animate || !from.width || !to.width) return;
+  const key = (b) => ({ left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, right: "auto", bottom: "auto", transform: "none", overflow: "hidden" });
+  const wide = Math.abs(from.width - to.width) > 1;
+  // the words keep the width they end with, so they do not wrap anew on the way. Between cards of one width the buttons just ride along
+  const words = [...card.children].filter((e) => wide || e.tagName !== "FOOTER").map((e) => [e, `${e.offsetWidth}px`]);
+  if (Object.keys(to).some((q) => Math.abs(from[q] - to[q]) > 0.5))
+    move = card.animate([key(from), key(to)], { duration: 380, easing: "cubic-bezier(.3,.7,.2,1)" });
+  if (step) fades = words.map(([e, width]) => e.animate([{ opacity: 0, width }, { opacity: 1, width }], { duration: 220, delay: 100, easing: "ease-out", fill: "backwards" }));
+}
+const litNow = () => tour && STEPS[tour.step].lit?.();
+let said = "";	// the text on the card
+function drawCard(glide = true) {
+  // the light. The chart is close to what is above and below it; with the sections goes the line above them, which says what a knob does
+  const lit = litNow(), b = lit && boxOf(lit), px = 10, py = tour.step === "pull" ? 0 : 8;
+  if (tour.step === "shape") { const top = boxOf($("stats")).top; b.height += b.top - top; b.top = top; }
+  $("light").className = !lit ? "none" : tour.step === "yours" ? "ring" : "";
+  $("light").style.cssText = lit ? `left:${b.left - px}px;top:${b.top - py}px;width:${b.width + 2 * px}px;height:${b.height + 2 * py}px` :
+    "left:50%;top:50%;width:0;height:0";
+  const s = STEPS[tour.step], silent = sample.on && !sample.heard;
+  const text = silent ? noAudio() : s.text();
+  if (said !== text) {
+    const from = glide && boxOf($("card")), high = $("cardText").offsetHeight;
+    $("cardText").innerHTML = said = text;
+    if (glide && $("cardText").offsetHeight !== high) moveCard(from, false);	// more lines, or fewer
+  }
+  $("cardText").classList.toggle("err", silent);
+  $("cardNext").classList.toggle("go", !!s.go || tour.done);
+}
+// after whatever may have done what the step asks for
+function checkTour() {
+  if (!tour) return;
+  const s = STEPS[tour.step];
+  if (!tour.done && s.done?.()) { tour.done = true; drawChart(); }
+  drawCard();
+}
+function closeTour() { tour = null; drawTour(); }
+$("cardNext").addEventListener("click", (e) => {
+  if (!tour || e.detail > 1) return;	// it fades out, or a double click: the card is still under the pointer, and that is one step
+  const step = tour.step, next = ORDER[ORDER.indexOf(step) + 1];
+  tour.auto = false;	// from here it is asked for: the demo's own fit does not close it
+  if (step === "welcome") bridge.send("intro", { act: "play" });
+  if (step === "compare" && listen.ir) $("abAlgo").click();
+  if (step === "shape") bridge.send("intro", { act: "yours" });
+  if (next) showStep(next); else $("cardSkip").click();
+});
+$("cardSkip").addEventListener("click", () => { if (!tour) return; closeTour(); bridge.send("intro", { act: "close" }); });
+$("help").addEventListener("click", () => { if (!tour) showStep("welcome"); });
+hintOn($("help"), () => "Introduction: how Reverbatim works, with sound. Your settings stay as they are");
+addEventListener("click", () => checkTour());
+// what is not lit cannot be clicked with the keyboard either
+addEventListener("click", (e) => {
+  if (!tour || tour.step === "yours" || e.target.closest("#card, .lit")) return;
+  e.stopPropagation(); e.preventDefault();
+}, true);
+// Escape closes what is open: the menus, and the introduction
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  openMenu(false); openSamples(false);
+  if (statsDetail) { statsDetail = false; drawStats(); }
+  if (tour) $("cardSkip").click();
+});
+
+// ---- files dropped on the page (macOS, Windows; on Linux the host takes the drop and calls setDragging)
+const toBase64 = (buf) => {
+  let s = ""; const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+let dragDepth = 0;
+addEventListener("dragenter", (e) => { e.preventDefault(); ++dragDepth; document.body.classList.add("dragging"); drawOverlay(); });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); drawOverlay(); } });
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", async (e) => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  if (f) bridge.send("irData", { name: f.name, data: toBase64(await f.arrayBuffer()) });
+  drawOverlay();
+});
+
+// ---- host -> UI: events "reverbatim" {fn, args}
+window.reverbatim = {
+  setParams(list) {
+    for (const p of list) {
+      params[p.id] = { ...p, el: document.querySelector(`.knob[data-id="${p.id}"]`) };
+      if (params[p.id].el) params[p.id].el.querySelector(".label").textContent = groupOf(p.id)?.knobs[p.id] || p.name;
+      drawKnob(p.id);
+    }
+    drawFreeze();
+    drawGroups();
+  },
+  setParam(id, value, text) {
+    const p = params[id]; if (!p) return;
+    p.value = value; p.text = text; drawKnob(id);
+    if (id === "freeze") drawFreeze();
+    if (GROUPS.some((g) => g.on === id)) drawGroups();
+    else if (hint) drawStats();
+  },
+  setFit(f) {
+    fit = f;
+    if (f && tour?.auto) closeTour();	// the host opened a project after the window: not the moment
+    drawName();
+    drawChart(); drawOverlay(); watchFit();
+  },
+  setStatus(state, progress, text) { const was = status.state; status = { state, progress, text }; drawOverlay(); watchStatus(was); },
+  setFitView(v) { watchView(v); },
+  setFits(names, factory = []) {
+    fits = names; spaces = factory;
+    $("menu").textContent = "";
+    const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; $("menu").append(e); return e; };
+    if (spaces.length) add("div", "Comes with Reverbatim");
+    for (const s of spaces) { const b = add("button", s.name); b.dataset.space = s.id; b.append(Object.assign(document.createElement("span"), { textContent: s.place })); }
+    if (spaces.length && names.length) add("div", "Fitted on this computer");
+    for (const n of names) add("button", n);
+    if (!names.length && !spaces.length) openMenu(false);
+    drawName();
+  },
+  setDragging(on) { document.body.classList.toggle("dragging", !!on); drawOverlay(); },
+  setListen(ir, available) { listen = { ir: !!ir, available: !!available }; drawListen(); },
+  setAgain(can) { $("again").hidden = !can; },
+  setSample(on, heard, standalone, which) { sample = { on: !!on, heard: !!heard, standalone: !!standalone, which: which || 0 }; drawSample(); },
+  setIntroduction(step) { if (tour?.step !== step) showStep(step, step === "welcome"); },
+  setCpu(text) { $("cpu").hidden = false; $("cpu").textContent = `CPU ${text}`; },	// only a developer build calls it
+};
+if (bridge.live && window.__JUCE__.backend.addEventListener)
+  window.__JUCE__.backend.addEventListener("reverbatim", (m) => { window.reverbatim[m.fn]?.(...(m.args || [])); checkTour(); });
+
+// ---- scale the layout to the window
+function fitStage() {
+  const s = Math.min(innerWidth / $("stage").offsetWidth, innerHeight / $("stage").offsetHeight);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener("resize", fitStage);
+fitStage();
+drawOverlay();
+drawSample();
+
+// ---- outside the plugin (a browser): demo data, to look at the page
+if (!bridge.live) {
+  const P = (id, name, def, value, text) => ({ id, name, default: def, value, text });
+  window.reverbatim.setParams([P("mix", "Mix", .35, .35, "35 %"), P("predelay", "Pre-delay", 0, 0, "+0.0 ms"), P("size", "Size", .5, .5, "1.00x"),
+    P("decay", "Decay", .5, .6, "1.32x"), P("damping", "Damping", .5, .5, "0 %"), P("early", "Early", .857, .857, "0.0 dB"),
+    P("late", "Late", .857, .857, "0.0 dB"), P("modDepth", "Mod depth", 0, 0, "off"), P("modRate", "Mod rate", .4, .4, "0.60 Hz"), P("freeze", "Freeze", 0, 0, "Off"),
+    P("lowDecay", "Low decay", .5, .5, "1.00x"), P("lowCut", "Low cut", 0, .4, "110 Hz"), P("highCut", "High cut", 1, 1, "off"), P("width", "Width", .5, .5, "100 %"),
+    P("duck", "Duck amount", 0, 0, "off"), P("duckRelease", "Duck release", .4, .4, "300 ms"), P("shimmer", "Shimmer", 0, .25, "25 %"),
+    P("duckShorten", "Duck shorten", 0, .6, "54 %"), ...GROUPS.map((g) => P(g.on, g.title + " on", 1, 1, "On"))]);
+  const target = [2.39, 2.5, 2.46, 2.36, 2.13, 1.86, 1.55, 1.21, .87, .55];
+  window.reverbatim.setCpu("1.2 %");
+  window.reverbatim.setFits(["Hall A", "Plate 2"], [{ id: "theatre", name: "Theatre", place: "Sommertheater, Detmold", credit: "Recorded by A and B" }]);
+  const hall = (name, decay) => ({ name, teMs: 30, predelayMs: 4, passes: 5, worstPct: .2, correlation: .22, target, fitted: target,
+    model: target.map((v) => v * decay), valid: target.map((_, k) => k > 0), freeze: false,
+    match: { total: 1.08, say: "very close", furthest: "hand-over", tone: 1.02, toneDb: 0.9, handOver: 1.31, stereo: .28, density: 1.12, ringing: 0 } });
+  window.reverbatim.setFit(hall("Hall A", 1.32));
+  window.reverbatim.setStatus("ready", 1, "");
+  window.reverbatim.setListen(false, true);
+  window.reverbatim.setAgain(true);
+  // index.html#fitting: a fit as the plugin reports one, made up: the IR measured, 8 networks with 3 passes each, the better half
+  // going on with 2 more each round, the last with its passes to the end. Load IR or Fit again makes another; Cancel stops it
+  if (location.hash === "#fitting") {
+    let timers = [];
+    const fake = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      const r = seeded(Math.floor(Math.random() * 1e6)), host = window.reverbatim, valid = target.map((_, k) => k > 0 && k < target.length - 1);
+      const nets = Array.from({ length: 8 }, (_, id) => ({ id, a: 0.15 + 0.35 * r(), passes: 0, in: true, t60: target.map(() => 0),
+        shape: target.map((_, k) => 0.6 * Math.sin(k * (0.4 + r() * 0.5) + r() * 6) + 0.4 * (r() - 0.5)) }));
+      const score = (n) => n.a * Math.pow(0.8, n.passes);
+      const send = () => host.setFitView({ target, valid, searches: nets.map((n) => ({ id: n.id, passes: n.passes, t60: n.t60, score: score(n), in: n.in })) });
+      let t = 0, pass = 0;
+      const later = (dt, f) => { t += dt; timers.push(setTimeout(f, t * 1000)); };
+      const rounds = [[3, 8], [2, 4], [2, 2], [8, 1]], all = rounds.reduce((sum, [p, c]) => sum + p * c, 0);
+      const order = nets.slice().sort((p, q) => p.a - q.a);	// the same passes each: the order of the start is the order all through
+      host.setFitView(null);
+      host.setStatus("fitting", 0, "measuring the IR");
+      later(0.5, send);
+      rounds.forEach(([passes, count], round) => {
+        for (const n of nets.filter((m) => order.indexOf(m) < count))
+          for (let i = 0; i < passes; ++i) later(0.16, () => {
+            ++pass; ++n.passes;
+            n.t60 = target.map((v, k) => v * (1 + score(n) * n.shape[k] + 0.006 * (r() - 0.5)));
+            host.setStatus("fitting", 0.1 + 0.85 * pass / all, `matching, pass ${pass}`);
+            send();
+          });
+        const next = rounds[round + 1]?.[1];
+        if (next) later(0.05, () => { nets.forEach((n) => { n.in = order.indexOf(n) < next; }); send(); });
+      });
+      later(0.25, () => host.setStatus("fitting", 0.97, "how close it came"));
+      later(0.4, () => { const fin = order[0].t60; host.setFit({ ...hall("Chapel", 1), target, fitted: fin, model: fin, valid }); host.setStatus("ready", 1, ""); });
+    };
+    window.reverbatim.demoHost = (type) => {
+      if (type === "loadIr" || type === "fitAgain") fake();
+      else if (type === "cancel") { timers.forEach(clearTimeout); timers = []; window.reverbatim.setFitView(null); window.reverbatim.setStatus("ready", 1, ""); }
+    };
+    setTimeout(fake, 600);
+  }
+  // index.html#intro: the introduction as on a new computer, with answers like the plugin's
+  if (location.hash === "#intro") {
+    const empty = () => { window.reverbatim.setFit(null); window.reverbatim.setStatus("empty", 0, ""); window.reverbatim.setAgain(false); };
+    window.reverbatim.demoHost = (type, p) => {
+      if (type === "intro" && p.act === "play") { window.reverbatim.setFit(hall("Concert Hall", 1)); window.reverbatim.setStatus("ready", 1, ""); window.reverbatim.setSample(true, true); }
+      else if (type === "intro") { if (fit?.name === "Concert Hall") empty(); window.reverbatim.setSample(p.act === "yours", true); }
+      else if (type === "plain" && p.id === "decay") window.reverbatim.setFit(hall("Concert Hall", p.value));
+      else if (type === "loadFactory") { window.reverbatim.setFit(hall("Theatre", 1)); window.reverbatim.setStatus("ready", 1, ""); }
+      checkTour();
+    };
+    empty();
+    window.reverbatim.setIntroduction("welcome");
+  }
+}
+</script>
+</body>
+</html>

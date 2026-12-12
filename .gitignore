@@ -1,0 +1,21 @@
+# builds
+build*/
+plugin/build*/
+*.log
+# fetched by hand or by CI, never committed
+third_party/
+# impulse responses and renders: bring your own, never publish them from here
+*.wav
+*.aif
+*.aiff
+*.flac
+*.ogg
+# but for the spaces Reverbatim comes with, whose licences allow it (factory/README.md)
+!factory/*.wav
+# and the samples to hear them with (sample/README.md)
+!sample/*.flac
+# and the rooms the tests fit, whose licences allow it too (tests/rooms/*/README.md)
+!tests/rooms/*/*.wav
+
+# what tools/improve.sh did, run by run: it names the IRs it was given, your own as well
+improve-history/
