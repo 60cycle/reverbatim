@@ -11,7 +11,7 @@ set(REVERBATIM_VST3_DIR "$ENV{HOME}/.vst3" CACHE PATH "Where the VST3 is copied 
 add_subdirectory(${THIRD_PARTY}/JUCE8 JUCE EXCLUDE_FROM_ALL)
 
 juce_add_plugin(Reverbatim
-	COMPANY_NAME "patrickiel"
+	COMPANY_NAME "60cycle"
 	# the codes are from when it was called Refit: hosts know the plugin by them, so they stay
 	PLUGIN_MANUFACTURER_CODE Rfit
 	PLUGIN_CODE Rfr1
