@@ -6,7 +6,7 @@
 
 **Any impulse response, as a reverb you can play with.**
 
-[Download](https://github.com/patrickiel/reverbatim/releases/latest) ·
+[Download](https://github.com/60cycle/reverbatim/releases/latest) ·
 [Manual](docs/manual.md) ·
 [How it works](docs/how-it-works.md)
 
@@ -43,7 +43,7 @@ the room, and get every knob a recording can't give you.
 
 ## Install
 
-Grab the zip for your system from the [releases page](https://github.com/patrickiel/reverbatim/releases). Each holds
+Grab the zip for your system from the [releases page](https://github.com/60cycle/reverbatim/releases). Each holds
 the VST3 plugin and the standalone app; the macOS one also the Audio Unit for Logic and GarageBand. Copy the plugin
 to your plugin folder, or run the app from anywhere.
 
@@ -78,7 +78,7 @@ The [manual](docs/manual.md) goes through every control, and where your fits are
 
 ## Feedback and bugs
 
-Open an [issue](https://github.com/patrickiel/reverbatim/issues). For a fit that comes out wrong, say which IR it
+Open an [issue](https://github.com/60cycle/reverbatim/issues). For a fit that comes out wrong, say which IR it
 was, and where it can be found if it is public.
 
 ## For developers
@@ -96,7 +96,7 @@ web view.
 Reverbatim's own code is free software under the
 [GNU General Public License, version 3 or later](LICENSE). The plugin links JUCE under its AGPLv3 option, so a built
 plugin is distributed under the [GNU Affero General Public License, version 3](LICENSE-AGPL-3.0). The source is at
-https://github.com/patrickiel/reverbatim.
+https://github.com/60cycle/reverbatim.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH, and Audio Units a trademark of Apple Inc.
 Reverbatim is not affiliated with or endorsed by either.

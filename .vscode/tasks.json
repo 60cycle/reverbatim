@@ -4,7 +4,7 @@
     {
       "label": "$(github) Repo",
       "type": "shell",
-      "command": "xdg-open 'https://github.com/patrickiel/reverbatim'",
+      "command": "xdg-open 'https://github.com/60cycle/reverbatim'",
       "problemMatcher": [],
       "icon": {
         "id": "github",
@@ -14,7 +14,7 @@
     {
       "label": "$(play-circle) Actions",
       "type": "shell",
-      "command": "xdg-open 'https://github.com/patrickiel/reverbatim/actions'",
+      "command": "xdg-open 'https://github.com/60cycle/reverbatim/actions'",
       "problemMatcher": [],
       "icon": {
         "id": "play-circle",
