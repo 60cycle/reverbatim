@@ -30,7 +30,7 @@ button:focus-visible { outline: 2px solid var(--rev); outline-offset: 2px; }
 
 #bar { flex: none; display: flex; align-items: center; gap: 12px; }
 #mark { flex: none; }	/* logo/mark.svg */
-/* the mark opens About: what Reverbatim is, who makes it, and their other plugins */
+/* the mark opens About: what Reverbatim is, and who makes it */
 #about { flex: none; height: 44px; padding: 0 5px; margin: 0 -1px 0 -5px; background: none; }
 #about:hover { background: var(--raise); }
 /* the name of the fit opens the menu: the spaces Reverbatim comes with, and the saved fits. Drawn here: the system's own menu keeps neither the colours nor the font */
@@ -278,7 +278,7 @@ body.dragging #overlay { box-shadow: inset 0 0 0 2px var(--rev); }
 /* About: over everything, the rest dimmed. A click beside it, Escape or the cross closes it */
 #aboutShade { position: absolute; inset: 0; z-index: 5; border-radius: 14px; background: rgba(11,19,17,.74); transition: opacity .2s, visibility .2s; }
 #aboutShade[hidden] { display: block; opacity: 0; visibility: hidden; }
-#aboutCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 780px; display: grid; grid-template-columns: 1fr 300px; overflow: hidden;
+#aboutCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px;
   border-radius: 12px; background: var(--hover); box-shadow: 0 0 0 1px rgba(132,220,192,.4), 0 10px 30px rgba(0,0,0,.45); }
 #aboutCard .main { padding: 30px 32px 24px; text-align: center; }
 #aboutCard .main > svg { margin: 0 auto 12px; }
@@ -294,15 +294,35 @@ body.dragging #overlay { box-shadow: inset 0 0 0 2px var(--rev); }
 #aboutCard .links button:hover { background: #3f5751; }
 #aboutCard .links .go { background: var(--rev); color: var(--on); font-weight: 600; }
 #aboutCard .links .go:hover { background: #9be6ce; }
+#aboutCard p.kofi { margin-top: 20px; color: var(--ink); }
 #aboutCard p.fine { margin-top: 18px; font-size: 13px; line-height: 18px; }
-#aboutCard .family { padding: 30px 18px 24px; background: var(--raise); text-align: left; }
-#aboutCard h3 { margin: 0 10px 10px; font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); }
-#aboutCard .family button { display: block; width: 100%; height: auto; padding: 8px 10px; background: none; text-align: left; line-height: 20px; white-space: normal; }
-#aboutCard .family button:hover { background: var(--hover); }
-#aboutCard .family b { display: block; font-weight: 600; }
-#aboutCard .family span { display: block; font-size: 13px; line-height: 18px; color: var(--soft); }
 #aboutClose { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; padding: 0; background: none; color: var(--soft); font-size: 20px; }
 #aboutClose:hover { background: var(--track); color: var(--ink); }
+/* a coffee on Ko-fi: the cup and its words, in the colour of what is pressed most */
+.coffee { gap: 8px; }
+/* the support card (SupportAsk.h): once Reverbatim is used regularly, a note from its maker asks for a coffee. Like About */
+#supportShade { position: absolute; inset: 0; z-index: 5; border-radius: 14px; background: rgba(11,19,17,.74); transition: opacity .2s, visibility .2s; }
+#supportShade[hidden] { display: block; opacity: 0; visibility: hidden; }
+#supportCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 480px; padding: 26px 28px 20px;
+  border-radius: 12px; background: var(--hover); box-shadow: 0 0 0 1px rgba(132,220,192,.4), 0 10px 30px rgba(0,0,0,.45); }
+#supportCard h2 { margin: 16px 0 0; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; }
+#supportCard p { margin: 10px 0 0; color: var(--soft); line-height: 24px; }
+#supportCard .sig { display: block; margin: 12px 0 0 -4px; fill: var(--ink); opacity: .9; }
+#supportCard .who { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--soft); }
+#supportCard hr { height: 1px; margin: 18px 0 16px; border: 0; background: var(--track); }
+#supportCard .row { display: flex; align-items: center; gap: 8px; }
+#supportCard label { margin-right: auto; display: flex; align-items: center; gap: 7px; color: var(--soft); font-size: 13px; white-space: nowrap; cursor: pointer; }
+#supportCard label:hover { color: var(--ink); }
+/* drawn here: the system's checkbox is white */
+#supportNever { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 13px; height: 13px; margin: 0;
+  border: 1px solid rgba(163,184,178,.45); border-radius: 3px; background: none; cursor: pointer; }
+#supportCard label:hover #supportNever { border-color: var(--soft); }
+#supportNever:checked::after { content: ""; position: absolute; inset: 2px; border-radius: 1px; background: var(--soft); }
+#supportNever:focus-visible { outline: 2px solid var(--rev); outline-offset: 2px; }
+#supportLater { padding: 0 12px; background: none; color: var(--soft); }
+#supportLater:hover { background: var(--track); color: var(--ink); }
+#supportCoffee { background: var(--rev); color: var(--on); font-weight: 600; }
+#supportCoffee:hover { background: #9be6ce; }
 /* only what is lit answers. The empty window's own words wait until it is over, unless a file is being dragged */
 body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
 #stage.locked * { pointer-events: none; }
@@ -386,22 +406,30 @@ body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
           </g>
         </svg></div>
         <p>Free audio plugins and guitar rigs for Windows, macOS and Linux. Made in Austria.</p>
+        <p class="kofi">Reverbatim is free. If it earns a place in your mixes, a coffee on Ko-fi keeps the next one coming.</p>
         <div class="links">
           <button data-url="https://github.com/60cycle">60 Cycle on GitHub</button>
-          <button data-url="https://plectrify.com">plectrify.com</button>
-          <button class="go" data-url="https://ko-fi.com/patrickiel">Ko-fi</button>
+          <button class="go coffee" data-url="https://ko-fi.com/patrickiel"><svg width="16" height="16" viewBox="1 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5H11V10Q11 13 8 13H5.5Q2.5 13 2.5 10Z M11 6.5H12Q14 6.5 14 8.5Q14 10.5 12 10.5H11 M5.5 1.5V3.5 M8 1.5V3.5"/></svg>Support on Ko-fi</button>
         </div>
         <p class="fine">Free and open source under the AGPL-3.0. Built with JUCE.</p>
       </div>
-      <div class="family">
-        <h3>More from 60 Cycle</h3>
-        <button data-url="https://github.com/60cycle/plectrify"><b>Plectrify</b><span>Your pedalboard, without the DAW</span></button>
-        <button data-url="https://github.com/60cycle/prism-spiral"><b>Prism Spiral</b><span>Pitch-shifting harmonizer with a feedback loop</span></button>
-        <button data-url="https://github.com/60cycle/box4"><b>Box4</b><span>The DL4, MM4 and FM4 firmware, emulated</span></button>
-        <button data-url="https://github.com/60cycle/redbean"><b>Redbean</b><span>The PODxt firmware on an emulated DSP</span></button>
-        <button data-url="https://github.com/60cycle/echodock"><b>Echodock</b><span>The ToneCore Echo Park, emulated</span></button>
-      </div>
       <button id="aboutClose" aria-label="Close">&times;</button>
+    </div>
+  </div>
+  <!-- the support card: askSupport() below. The signature is the maker's, as on PedalLab's (core/assets/signature.svg there) -->
+  <div id="supportShade" hidden>
+    <div id="supportCard" role="dialog" aria-labelledby="supportTitle">
+      <svg width="36" height="41" viewBox="18 14 60 68" stroke-width="12" stroke-linejoin="round" aria-hidden="true"><path stroke="var(--ir)" d="M24 20V76"/><path stroke="var(--rev)" d="M42 20H55A17 17 0 0 1 55 54H46L68 76"/></svg>
+      <h2 id="supportTitle"></h2>
+      <p>I build Reverbatim on my own, measuring rooms and tuning the fit until it sounds like the real space, and I give it away. If it is worth a coffee to you, that is what keeps the next one coming.</p>
+      <svg class="sig" width="112" height="48" viewBox="28 76 602 259" role="img" aria-label="Patrick"><path fill-rule="evenodd" d="M147 332.3C141.8 331.7 139.6 331.3 138.6 330.8C133.2 328 126.2 322.1 122.2 317C117.3 310.6 113.5 299.8 111.7 287.2C111.5 285.7 111.2 283.8 111 282.8C110.7 281.2 110.4 278.8 109.7 272.8C108.6 264.2 107.4 260.1 105.5 258.8C105.1 258.5 103.7 258.1 102.3 257.8C99.6 257.2 98.8 256.9 98.4 256C98.1 255.6 97.5 255.4 96.1 255.3C95 255.2 92.9 254.7 91.3 254.2C88.6 253.4 88.2 253.1 87 251.7C86.3 250.8 85.3 249.9 84.8 249.6C83.2 248.8 83.2 248.2 84.7 246.3C85.5 245.4 86.3 244.7 86.6 244.7C86.9 244.7 88.4 244.2 90 243.7C92.4 242.9 92.9 242.6 93.3 241.7C94.2 240.1 97.2 238.3 100.8 237.3C102.9 236.8 104.3 235.4 104.8 233.2C105.5 230.8 105.5 229.5 104.9 224.7C104.6 222.6 104.1 218.4 103.8 215.5C103.5 212.6 102.9 208.2 102.5 205.9C102 203.5 101.7 201 101.7 200.2C101.7 199.5 101.4 197.9 101.2 196.8C100.9 195.7 100.6 192.9 100.5 190.5C100.4 188.1 100.1 185.4 100 184.5C99.8 183.6 99.5 180.8 99.2 178.3C98.9 175.9 98.5 172 98.2 169.7C97.9 167.4 97.5 163.7 97.2 161.4C96.8 157.8 96.6 157.2 95.8 156.1C93.5 153.4 92.7 151.6 92.7 149.8C92.7 148.7 92.9 147.8 93.3 147.2C93.7 146.6 94 145.8 94 145.4C94 144.3 94.5 143.5 96.1 141.9C96.9 141.1 98.1 139.8 98.8 139C100.5 137.1 103 136.1 106.9 135.7C108.4 135.5 110.1 135.1 110.7 134.8C111.7 134.3 111.9 134.3 113.9 134.8C115 135.1 116.7 135.3 117.5 135.3C119.2 135.3 126.2 137.1 127.8 137.9C129.7 138.8 132.1 140.9 136.2 144.9C139.5 148.1 140.5 149.3 141.5 151.3C143.6 155.6 143.8 156.8 143.9 175C143.9 184.6 144.1 192 144.3 193.2C144.5 194.3 144.8 196.5 145 198.2C145.8 205.2 146.6 206 149.6 202.9C150.5 202 151.7 200.8 152.2 200.3C152.7 199.8 153.6 198.8 154.2 198C155.9 195.4 157.1 193.9 158.9 192C161.3 189.4 164 185.9 164 185.4C164 185.2 164.8 184.1 165.8 183C166.7 182 168.4 179.6 169.5 177.7C171.7 174 173 171.9 174.5 169.7C175 168.9 175.8 167.2 176.2 165.9C176.6 164.6 177.3 163.2 177.6 162.9C178 162.5 178.6 161.1 179.1 159.8C179.6 158.5 180.9 155 182 152C183.3 148.5 184.1 145.6 184.3 144C184.5 142.6 185 140.1 185.4 138.3C186 135.7 186.1 134.2 186.1 130.1C186 124.2 185.5 120.1 183.9 114.1C182.3 108.2 180.6 104.8 178.2 103.2C175.7 101.5 173.8 101.2 166.7 101.2C155.6 101.2 145.4 103 131.5 107.4C124.7 109.5 118.8 112 110.9 116.2C106.9 118.3 103.5 120 103.4 120C103.3 120 102 120.8 100.4 121.7C96.4 124.1 90.4 128.6 86.8 131.8C85.2 133.3 82.9 135.3 81.7 136.3C80.5 137.3 77.7 140.2 75.4 142.6C72.9 145.5 70.6 147.6 69.3 148.4C65.9 150.6 58 153 54.3 153C53.3 153 51.4 152.6 49.9 152.2C48.5 151.7 45.8 151.1 44.1 150.8C41.7 150.4 40.5 150.1 39.5 149.4C38.8 148.9 37.7 148.1 37 147.7C36.4 147.3 35.4 146.5 34.8 146C34.2 145.6 33.3 144.9 32.7 144.6C31.4 143.9 31 142.9 30.7 139.5C30.4 137.1 30.5 136.7 31.2 135.2C34.5 128.3 37.5 124.2 41.9 120.3C43.7 118.8 46.5 116.2 48.1 114.5C51.1 111.4 53.2 109.7 56.2 108.1C57.1 107.6 58.6 106.6 59.5 105.8C60.4 105 62 103.9 63 103.4C64 102.9 65.7 101.9 66.8 101.2C77.3 94.6 86.3 90.1 93.7 87.7C95.2 87.2 97.6 86.3 98.8 85.7C100.1 85.2 101.9 84.6 102.8 84.5C103.7 84.4 105.1 84 105.8 83.6C107.5 82.7 112.3 81.6 119.9 80.2C129.4 78.4 132.5 78.2 142.2 78.2C151.1 78.2 155 78.6 158.6 79.7C159.7 80 162.3 80.6 164.4 81C172.1 82.4 178.9 85.1 188.7 90.7C194.9 94.2 196.7 95.5 200.8 99C205.1 102.7 209.2 107.1 211.9 111.1C213.1 112.8 214.4 114.5 214.8 115C217.1 117.5 221.1 126.2 222 130.8C222.2 131.9 222.9 134.4 223.4 136.3C224.4 139.4 224.5 140.4 224.6 144.5C224.8 151.2 224.1 161.9 223.4 165.5C223 167.2 222.4 170 222 171.7C220.9 177 219.3 183.1 218.7 184.3C218.3 185 217.9 186.2 217.7 187C217.5 187.8 216.9 189.5 216.3 190.7C215.8 191.9 214.7 194.4 213.8 196.3C213 198.3 212.1 200.1 211.8 200.3C211.6 200.6 210.3 203.1 208.8 205.8C207.4 208.6 205.9 211.4 205.5 212C205.1 212.6 204.1 214.3 203.2 215.7C202.4 217.1 201 219.1 200.2 220C199.4 221 197.4 223.6 195.7 225.8C193.9 228 191.4 231.1 189.9 232.7C187.3 235.6 186.8 236.8 188 237.2C188.7 237.4 189.8 237 191.5 235.9C192.4 235.3 193.2 235 194.2 235C195.1 235 196.7 234.8 197.8 234.5C199.4 234 200.8 234 204.3 234.1C212.2 234.4 217.6 235.7 221.8 238.2C223.3 239.1 225 240.1 225.6 240.3C227 240.9 230.5 240.9 235.9 240.4C241 239.9 243.9 240.4 247.5 242.4C249.6 243.5 250.2 244 251.4 245.8C252.1 246.9 253.3 248.3 253.9 248.8C254.9 249.7 255.1 250.1 255.4 252.3C256 257.8 256.1 261.4 255.6 264.2C254.8 268 254.7 280 255.4 284.5C256.4 290.5 257 293.3 257.7 295.3C258.7 298.3 258.6 298.7 256.6 301L254.8 302.9L252.5 303C250.6 303 250 302.9 248.8 302.2C248 301.7 246.6 301.2 245.6 301C244 300.7 240.6 298.8 238.7 297.2C237.5 296.1 235.7 293.5 233.5 289.8C232 287.1 231.4 286.3 230.8 286.3C230.4 286.3 229.1 287.4 227.5 289C223.5 293.1 220.6 295.8 219.1 297.1C218.3 297.7 215.9 299.6 213.7 301.4C211.5 303.2 208.9 305 208 305.5C207 306 205.6 306.9 204.9 307.6C202.2 310.1 200.7 311 199.3 311C198.5 311 196 310.3 193.1 309.2C190.4 308.2 188.1 307.3 187.9 307.3C187.7 307.3 186.7 307 185.8 306.5C184.3 305.8 184 305.5 183.2 303.8C182.3 301.9 180.5 299.1 178.1 295.7C177.3 294.7 176.1 292.5 175.4 290.8C174.7 289.2 173.7 287.1 173.3 286.2C172.5 284.4 172.6 285.5 172.2 269.3C172.1 266.1 171.9 263.8 171.7 263.2C171.4 262.5 171.3 260.2 171.3 255.8C171.3 252.4 171.1 249.2 171 248.8C170.6 247.7 169 247.8 167.4 248.8C166.7 249.2 164.8 250 163.2 250.6C160.4 251.6 159.9 251.7 156.5 251.6C152.5 251.5 151 252 150.5 253.4C150.1 254.4 150.2 261.2 150.7 267.2C151.5 278.1 151.8 287 151.8 299.7C151.9 313.7 152.1 317.5 152.8 321.7C153.6 325.9 152.9 331.5 151.5 332.4C151.1 332.7 150.1 332.7 147 332.3ZM618.3 304.7C618 304.5 616.9 304.2 615.8 304C612.7 303.5 609.1 301.8 608.3 300.4C607.9 299.7 606.9 298.5 606.1 297.7C605.3 296.8 603.6 293.8 601.7 290.2C598.1 283.2 595.7 276.9 591.1 262.1C588.9 254.9 586.1 248.5 584.7 247.2C583.7 246.3 583 246.7 581.7 249C579.2 253.7 575.8 259.6 574.1 262.2C572.7 264.4 571.9 265.2 570.1 266.4C568.8 267.2 567.6 268 567.3 268.1C566.3 268.4 562.7 267.2 561.6 266.1C560.9 265.4 560.1 265 559.5 265C558.8 265 558.1 264.5 556.5 262.8C555.4 261.6 554.2 260.7 553.9 260.7C553.4 260.7 550.3 257.2 550.3 256.6C550.3 256.4 550 255.9 549.7 255.3C548.7 253.9 544.7 244.1 544.7 243C544.7 242.5 544.3 241.5 543.8 240.8C543 239.6 541.4 235.5 540.6 232.5C540.4 231.8 540 230.7 539.8 230.1C539.5 229.5 539.3 228.8 539.3 228.7C539.3 228.5 540 227.7 540.9 226.9C542.3 225.6 544 222.6 544.7 220.2C545.2 218.4 546.6 211.4 547.5 205.8C548 202.9 548.6 199.3 548.8 197.8C549.4 194.7 550.2 165.6 549.8 160.7C549.7 158.9 549.1 153.9 548.5 149.5C547.9 145.1 547.1 139.4 546.8 136.8C546.5 134.3 546.1 130.7 545.8 128.8C545.6 127 545.2 124.3 545 122.9C544.8 121.4 544.2 119.3 543.7 118C542.5 115.3 541 110 541 108.4C541 107.3 542.8 102.1 543.4 101.4C543.7 101.2 544.6 100.9 545.5 100.7C546.4 100.5 547.6 100.2 548.2 100C549.2 99.6 549.6 99.6 551.6 100.3C556.1 101.7 560.1 104.8 562.4 108.5C564.1 111.4 564.7 113.4 565 117.5C565.2 120 565.5 121.7 565.9 122.7C566.3 123.5 566.7 125.1 566.8 126.2C567.2 129.5 568.4 135 569.4 138.2C569.9 139.8 570.5 142.2 570.7 143.5C570.9 144.8 571.4 147 571.8 148.5C572.9 152.1 573.5 155 574.5 162C575 165.2 575.7 170.2 576.2 173C576.6 175.8 577.2 180.3 577.4 183C577.8 189.1 577.9 189.3 578.7 189.3C579 189.3 581.4 188.3 584 187C588.5 184.7 594.1 182.3 596.2 181.6C598 181.1 600.9 181.3 603 182.1C604.1 182.6 605.5 183 606.1 183.2C608.5 183.6 608.9 184 609.5 185.7C609.9 187 610.4 187.6 611.4 188.2C612.1 188.6 612.7 189.1 612.7 189.3C612.7 189.5 613.3 190.3 614.1 191.2C615 192.2 615.8 193.4 616 194.3C616.2 195.1 616.7 196.3 617 197C617.8 198.4 617.8 198.9 617.1 202C616.7 203.9 616.3 204.7 614.9 206.4C614 207.6 612.7 209.5 612.1 210.8C610.9 213.4 610 214.4 605.6 217.8C602.4 220.2 598.7 224.1 597.9 225.8C596.9 227.9 596.9 227.9 601.3 233.2C602.4 234.6 603.7 236.5 604.2 237.5C604.7 238.4 606.1 240.7 607.3 242.7C608.5 244.6 610.3 248.1 611.3 250.5C612.4 252.9 614.1 256.6 615.2 258.7C618 263.9 620.9 271.3 623.2 279C624.2 282.6 625.4 286.6 625.8 288C627.5 293.6 627.8 295.3 627.4 296.4C627.2 297.1 627 297.9 627 298.4C627 301.2 625.4 303.4 623 303.8C622.2 303.9 621.3 304.2 620.9 304.5C620.1 305.1 619.1 305.1 618.3 304.7ZM347.3 298.7C346.7 298.3 345 297.6 343.5 297.2C342 296.7 340.4 296.1 340 295.7C339.5 295.3 338.3 293.4 337.2 291.5C336 289.4 334.4 287.1 333.4 286.1C331.8 284.4 330.7 282.6 330.2 280.6C330.1 280 329.2 278.3 328.3 276.7C327.4 275.1 326.7 273.7 326.7 273.5C326.7 273.4 327.2 272.4 327.8 271.4C328.8 269.9 329.1 268.9 329.5 266.2C330.2 261.4 330.7 246.8 330.6 234.8C330.5 225.4 330.4 224.3 329.7 222.3C329.2 220.7 329 219.3 329 216.7C329 212.3 329.4 211.2 331.6 210.3C334.4 209.1 335.3 209.1 337.3 210.5C338.7 211.4 339.4 211.7 340.6 211.7C341.9 211.7 342.2 211.8 343.4 213.1C345.3 215.1 347.3 219.5 347.3 221.4C347.3 222.3 347.5 224 347.8 225.2C348.1 226.5 348.4 228.8 348.5 230.5C348.9 235.7 349.5 238.7 350.1 238.7C350.3 238.7 352.7 236.4 355.3 233.6C357.9 230.9 361.2 227.6 362.7 226.4C373.2 217.3 376.1 215.2 380.3 213.9C382 213.4 383.9 213 384.6 213C386.5 213 390.1 213.7 391.3 214.3C392 214.6 393.1 215 393.8 215.1C394.6 215.3 396.4 216 398 216.7C400.6 218 400.8 218.2 401.5 219.9C402.4 221.9 402.6 224.1 401.8 224.8C401.6 225.1 400.9 225.4 400.3 225.5C399.6 225.7 399 226.1 398.5 227L397.7 228.3L393.6 228.5L389.6 228.8L387.7 230.4C385.3 232.5 380.9 237.4 378.4 240.7C376.6 243.1 374.8 246.1 373.2 249.5C372.8 250.5 371.9 251.9 371.4 252.8C370.8 253.7 370.3 254.9 370.1 255.5C370 256 369.3 257.9 368.6 259.6C367.9 261.3 367.1 263.4 366.8 264.4C366.5 265.4 365.6 267.7 364.8 269.5C363.9 271.3 363 273.4 362.8 274.2C362 276.2 360 284.3 360 285.1C360 285.5 359.3 287.9 358.4 290.5L356.8 295.1L354.2 297.2C351.8 299.1 351.4 299.3 350 299.3C349.2 299.3 348 299 347.3 298.7ZM433.3 295.3C432.9 295.1 431.7 294.9 430.8 295C429.2 295 428.9 294.9 426 292.7C423.2 290.7 422.7 290.2 421.5 288C420.7 286.6 419.7 285 419.2 284.5C416.2 280.8 414.1 273.9 413.7 265.6C413.5 262.7 413.3 260.2 413.2 260C412.9 259.6 414.4 248.4 415.7 242C416.2 239.2 416.8 235.9 417 234.8C417.2 233.7 417.6 232.2 417.9 231.3C418.3 230.4 418.4 228.9 418.4 227.3C418.4 225.4 418.6 224 419.4 221.2C420.3 217.9 420.4 217.5 420 216C419.6 214.6 419.6 214.2 420.2 212.5C420.7 211 421.1 210.3 421.9 209.8C424.7 208.1 425.2 207.7 426.6 205.9C428.7 203.2 429.4 202.8 432.7 202.1C435.2 201.6 436.1 201.6 438.7 201.9C441.7 202.2 442 202.3 444.4 204C448.9 206.9 449.5 208.6 449.2 216C449 221.7 448.4 224.3 445.7 231.5C442.2 240.8 442.4 239.6 441.4 254.7C439.6 280.2 439.7 278.5 440.3 286.6C440.5 290.2 440.5 292.2 440.3 292.5C439.8 293.2 435.4 295.7 434.8 295.6C434.4 295.6 433.8 295.5 433.3 295.3ZM500.5 291C499.9 290.9 498.8 290.7 497.9 290.7C496.7 290.7 495.9 290.4 495.2 289.8C494.6 289.4 493.3 288.7 492.4 288.4C491.5 288 489.9 287.1 488.8 286.3C486.6 284.6 479.8 277 478 274.1C476.2 271.4 469.7 257 469.2 254.6C468.9 253.4 468.4 251.5 468.1 250.2C467.2 247.2 466.5 242.8 465.8 236.7C464.7 227.2 465.8 220.4 469.3 214.7C470.4 213 470.6 212 470 211C469.1 209.4 471.6 207.3 474.4 207.3C475.5 207.3 476.7 206.9 478.9 205.8C481.1 204.7 482.6 204.2 484.2 204C485.6 203.9 487.2 203.4 488.3 202.8C490 201.9 490.1 201.9 494.1 202.2C496.3 202.3 500 202.4 502.2 202.3C506.2 202.3 506.2 202.3 509.3 203.6C511 204.4 512.7 205.2 513 205.5C514 206.4 515 209.5 515 211.3C515 213.3 513.6 217.6 511.8 221.1C510.9 222.8 509.8 224.2 508.2 225.7C507 226.9 504.1 229.6 501.8 231.8C498.1 235.5 497.6 236.1 496.4 238.8C495.6 240.5 494.8 242.1 494.6 242.5C491.8 247.5 491.6 253.3 494.1 261.1C495.1 264.2 495.6 264.6 498.2 263.6C499.2 263.2 501.5 261.8 503.3 260.5C505.1 259.2 507.5 257.5 508.7 256.8C512.2 254.7 521.3 246.6 522.7 244.3C523.2 243.5 524 242.6 524.5 242.3C525 242.1 526.2 240.8 527.3 239.5C529.3 237.1 532.7 234.3 533.8 234.3C534.1 234.3 534.7 234.5 535.1 234.7C535.7 235 535.7 235.3 535.5 237.4C535.3 239.5 535.3 239.7 536 239.7C536.7 239.7 537.3 240.6 537.3 241.7C537.3 242.7 535.7 245.8 534.4 247.4C532.9 249.1 531.2 255.5 531.5 258.2C531.7 259.8 531.7 259.9 529.9 262.1C528.1 264.3 527.6 265.7 528.3 266.2C528.5 266.3 528.7 267.1 528.7 268C528.7 269.2 528.4 269.9 527.5 271.1C526.9 272 526.3 273.3 526.2 274C526.1 274.9 525.6 275.6 524.6 276.5C523.9 277.2 522.5 279 521.5 280.4C519.5 283.1 518 284.5 514.7 286.5C513.6 287.2 511.9 288.4 511 289.2C509.5 290.4 509 290.6 506.8 291C504 291.4 502 291.4 500.5 291ZM308 287.3C307.2 286.9 305.5 286.5 304.3 286.3C302.1 286.1 301.9 286 299.9 284.1C298.7 283 297.1 281.7 296.2 281.2C293.1 279.2 286.7 268.4 285.3 262.8C284.3 258.5 283.9 250.3 283.9 229.8C283.8 217.6 283.7 212.3 283.5 212C283.3 211.8 282.8 211.7 282.5 211.7C279.3 212 268.2 211.8 266.8 211.5C265.9 211.3 264.5 211 263.7 210.9C262.8 210.8 261.5 210.4 260.7 210C259.8 209.7 258.7 209.3 258.2 209.3C256.4 209.3 250.3 206 247.9 203.7C246.8 202.7 246.7 201.2 247.7 199.4C248.7 197.4 250 196.5 254.4 195.1C260.8 193 264 192.5 276 192C281.8 191.8 283.2 191.6 283.6 191.2C284.5 190.3 284.7 171.9 284 168.3C283.7 167 283.3 163.7 283.2 161C283 156.4 282.6 154 281.5 150C280.6 146.6 280.8 145.1 282.7 141.4C283.7 139.6 284.7 137.8 285.2 137.3C285.6 136.8 286.1 136 286.3 135.4C286.6 134.6 287.1 134.2 288.3 133.8C289.1 133.5 290.4 132.7 291.2 132C293.1 130.2 293.9 129.9 296 129.9C299.3 129.9 305.5 133 306.7 135.3C307.2 136.4 307.3 137.3 307.3 142.2C307.3 146.5 307.2 148.2 306.8 149.5C306.4 150.7 306.3 151.8 306.5 154C306.6 155.5 306.8 159.8 307 163.3C307.2 166.9 307.4 171.1 307.6 172.7C307.8 174.2 308 176.8 308 178.3C308 181.8 308.8 189.8 309.3 191C309.9 192.8 310.7 193.1 314.8 193.4C316.9 193.5 319.2 193.8 319.9 194C320.6 194.2 322.2 194.5 323.5 194.7C326.5 195.1 327.4 195.7 328.8 197.8C330.1 199.7 330.3 200.7 329.6 204.2C329.2 206.5 329 206.8 326.2 208.3C321.1 210.9 318.4 211.7 314.4 211.7C311.4 211.7 311.4 211.8 311.7 219C311.8 222.2 312.1 228.8 312.3 233.7C312.5 238.5 312.8 244.4 313 246.7C313.2 249 313.5 252.8 313.7 255.2C314.2 261.3 314.6 264.8 315.1 265.9C315.3 266.4 315.5 267.5 315.5 268.4C315.5 269.5 315.8 270.2 316.3 270.8C316.7 271.2 317 271.9 317 272.4C317 272.9 317.2 274 317.5 274.9C317.9 276.3 318.5 278.3 319.2 281.2C319.3 281.7 319 282.3 318.2 283.3C317.5 284.1 316.7 285.2 316.5 285.7C315.8 287 314.2 287.7 311.7 287.9C310 288 309.2 287.9 308 287.3ZM202.8 275C208.9 269.4 213 264.8 215.4 260.7C217.3 257.6 217.7 256 216.9 255.3C216.4 255 216 255 214.2 255.9C213.1 256.4 211.3 257.4 210.2 258.2C209.1 258.9 207.3 260.1 206.2 260.8C203.7 262.3 200.8 265 199.9 266.8C199.6 267.5 198.5 269.3 197.5 270.7C196.6 272 195.6 273.6 195.4 274.1C194.9 275.2 194.9 278.5 195.3 279.4C196.1 280.8 197.1 280.2 202.8 275ZM435.4 155.5C432.7 154.2 430.1 152.6 428.9 151.6C426.2 149.4 422.8 145.6 421.3 143.1C420 140.9 418 138.7 416.4 137.9C415.6 137.5 415.3 137.1 415.3 136.4C415.3 135.2 417.2 129.7 417.9 128.9C418.2 128.6 419.3 128.2 420.3 128C421.3 127.8 423.3 127.3 424.7 126.8L427.3 126L430.2 126.7C431.8 127.1 434.2 127.5 435.4 127.7C438.9 128.1 445 131.7 448.2 135C453.3 140.4 455.2 145.1 454.3 149.9C453.9 152.3 451.9 155.6 450.6 156.2C449.2 157 445 157.7 442.4 157.6C439.9 157.6 439.7 157.5 435.4 155.5Z"/></svg>
+      <div class="who">Patrick, 60 Cycle</div>
+      <hr>
+      <div class="row">
+        <label><input type="checkbox" id="supportNever">Don't show this again</label>
+        <button id="supportLater">Not now</button>
+        <button id="supportCoffee" class="coffee"><svg width="16" height="16" viewBox="1 0 14 14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5H11V10Q11 13 8 13H5.5Q2.5 13 2.5 10Z M11 6.5H12Q14 6.5 14 8.5Q14 10.5 12 10.5H11 M5.5 1.5V3.5 M8 1.5V3.5"/></svg>Buy me a coffee</button>
+      </div>
     </div>
   </div>
   <div id="card" role="dialog" aria-labelledby="cardTitle" hidden>
@@ -1151,7 +1179,7 @@ hintOn($("name"), () => {
 });
 
 // ---- the sample: a dry loop in place of the input, to try the reverb without a track. One of three, in the order of the host
-let sample = { on: false, heard: true, standalone: false, which: 0 };
+let sample = { on: false, heard: true, which: 0 };
 const SAMPLES = ["Piano", "Drums", "Vocal"].map((name, which) => {
   const b = document.createElement("button");
   b.textContent = name;
@@ -1162,8 +1190,7 @@ const SAMPLES = ["Piano", "Drums", "Vocal"].map((name, which) => {
 });
 const PLAY = `<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="M3 1.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5z"/></svg>`;
 const STOP = `<svg width="14" height="14" viewBox="0 0 14 14"><rect fill="currentColor" x="2" y="2" width="10" height="10" rx="1.5"/></svg>`;
-const noAudio = () => sample.standalone ? "No audio is running: choose an audio device under Options, at the top of the window" :
-  "No audio is running: press play in your host, and check that Reverbatim is not bypassed";
+const noAudio = () => "No audio is running: press play in your host, and check that Reverbatim is not bypassed";
 function drawSample() {
   const own = !!tour && tour.step !== "yours";	// the introduction has its own
   $("which").hidden = document.querySelector("#sample .rule").hidden = own;
@@ -1305,6 +1332,16 @@ $("aboutShade").addEventListener("click", (e) => {
   if (b) { if (bridge.live) bridge.send("open", { url: b.dataset.url }); else window.open(b.dataset.url, "_blank"); }
   else if (e.target === e.currentTarget) openAbout(false);
 });
+// ---- the support card: the host asks once Reverbatim is used regularly (SupportAsk.h). Not over the introduction or About:
+// unanswered, the host asks again another day
+function openSupport(on) { $("supportShade").hidden = !on; if (on) { openMenu(false); openSamples(false); setHint(null); $("supportCoffee").focus(); } }
+function answerSupport(answer) { openSupport(false); bridge.send("support", { answer }); }
+const supportDismiss = () => answerSupport($("supportNever").checked ? "never" : "later");
+$("supportNever").addEventListener("change", () => { $("supportLater").textContent = $("supportNever").checked ? "Close" : "Not now"; });
+$("supportLater").addEventListener("click", supportDismiss);
+$("supportCoffee").addEventListener("click", () => { if (!bridge.live) window.open("https://ko-fi.com/patrickiel", "_blank"); answerSupport("supported"); });
+$("supportShade").addEventListener("click", (e) => { if (e.target === e.currentTarget) supportDismiss(); });
+
 // ---- a newer release
 $("updateOpen").addEventListener("click", () => { if (bridge.live) bridge.send("openUpdate"); else window.open("https://github.com/60cycle/reverbatim/releases", "_blank"); });
 $("updateSkip").addEventListener("click", () => { window.reverbatim.setUpdate(""); setHint(null); bridge.send("skipUpdate"); });
@@ -1322,6 +1359,7 @@ addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   openMenu(false); openSamples(false);
   if (!$("aboutShade").hidden) openAbout(false);
+  if (!$("supportShade").hidden) supportDismiss();
   if (statsDetail) { statsDetail = false; drawStats(); }
   if (tour) $("cardSkip").click();
 });
@@ -1383,9 +1421,15 @@ window.reverbatim = {
   setDragging(on) { document.body.classList.toggle("dragging", !!on); drawOverlay(); },
   setListen(ir, available) { listen = { ir: !!ir, available: !!available }; drawListen(); },
   setAgain(can) { $("again").hidden = !can; },
-  setSample(on, heard, standalone, which) { sample = { on: !!on, heard: !!heard, standalone: !!standalone, which: which || 0 }; drawSample(); },
+  setSample(on, heard, which) { sample = { on: !!on, heard: !!heard, which: which || 0 }; drawSample(); },
   setIntroduction(step) { if (tour?.step !== step) showStep(step, step === "welcome"); },
   setVersion(v) { $("aboutVersion").textContent = v; },
+  askSupport(sessions) {
+    if (tour || !$("aboutShade").hidden) return;
+    $("supportTitle").textContent = `${sessions} sessions in. I hope it has earned its spot.`;
+    $("supportNever").checked = false; $("supportLater").textContent = "Not now";
+    openSupport(true);
+  },
   setUpdate(v) { $("update").hidden = !v; $("update").dataset.version = v; $("updateOpen").textContent = v ? `Update ${v}` : ""; },
   setCpu(text) { $("cpu").hidden = false; $("cpu").textContent = `CPU ${text}`; },	// only a developer build calls it
 };
@@ -1406,6 +1450,7 @@ drawSample();
 if (!bridge.live) {
   window.reverbatim.setVersion("dev");
   if (new URLSearchParams(location.search).has("update")) window.reverbatim.setUpdate("9.9.9");	// index.html?update: as when a newer release is out
+  if (new URLSearchParams(location.search).has("support")) window.reverbatim.askSupport(12);	// index.html?support: the support card
   const P = (id, name, def, value, text) => ({ id, name, default: def, value, text });
   window.reverbatim.setParams([P("mix", "Mix", .35, .35, "35 %"), P("predelay", "Pre-delay", 0, 0, "+0.0 ms"), P("size", "Size", .5, .5, "1.00x"),
     P("decay", "Decay", .5, .6, "1.32x"), P("damping", "Damping", .5, .5, "0 %"), P("early", "Early", .857, .857, "0.0 dB"),

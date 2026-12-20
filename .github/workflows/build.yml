@@ -89,7 +89,6 @@ jobs:
           mkdir -p out
           a=build/plugin/Reverbatim_artefacts/Release
           cp -R $a/VST3/Reverbatim.vst3 out/
-          cp -R $a/Standalone/* out/
           if [ "$RUNNER_OS" = "macOS" ]; then cp -R $a/AU/Reverbatim.component out/; fi
           # a binary must never travel without its licences and the pointer to its source
           cp README.md out/
@@ -100,7 +99,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            for f in out/Reverbatim.vst3/Contents/x86_64-linux/Reverbatim.so out/Reverbatim; do
+            for f in out/Reverbatim.vst3/Contents/x86_64-linux/Reverbatim.so; do
               glibc=$(objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -V -u | tail -1)
               echo "$f needs $glibc"
               if [ "$(printf '%s\n' GLIBC_2.35 "$glibc" | sort -V | tail -1)" != "GLIBC_2.35" ]; then
@@ -119,7 +118,7 @@ jobs:
               fi
             done
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            for f in out/Reverbatim.vst3/Contents/MacOS/Reverbatim out/Reverbatim.component/Contents/MacOS/Reverbatim out/Reverbatim.app/Contents/MacOS/Reverbatim; do
+            for f in out/Reverbatim.vst3/Contents/MacOS/Reverbatim out/Reverbatim.component/Contents/MacOS/Reverbatim; do
               archs=$(lipo -archs "$f")
               echo "$f: $archs"
               for a in arm64 x86_64; do
@@ -136,7 +135,7 @@ jobs:
           else
             vs="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath)"
             dumpbin="$(find "$(cygpath -u "$vs")/VC/Tools/MSVC" -path '*Hostx64/x64/dumpbin.exe' | sort | tail -1)"
-            for f in out/Reverbatim.vst3/Contents/x86_64-win/Reverbatim.vst3 out/Reverbatim.exe; do
+            for f in out/Reverbatim.vst3/Contents/x86_64-win/Reverbatim.vst3; do
               dlls=$("$dumpbin" -dependents "$f" | grep -i '\.dll' | tr -d ' \r' | sort | tr '\n' ' ')
               echo "$f: $dlls"
               if echo "$dlls" | grep -i -E 'msvcp|vcruntime|ucrtbase|api-ms-win-crt'; then

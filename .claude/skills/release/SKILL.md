@@ -9,7 +9,7 @@ argument-hint: "[patch | minor | major | 1.2.3 | publish]"
 
 The user decides when a release happens: this skill runs only because they typed `/release`. Arguments: `$ARGUMENTS`.
 
-How a release works: a tag `vX.Y.Z` pushed to GitHub starts `.github/workflows/release.yml`. It checks the tag, builds Linux, macOS and Windows, and creates a **draft** release with one zip per platform: VST3 and standalone app, on macOS also the Audio Unit (checked with `auval`). A draft is not public. Publishing it is a second, separate decision.
+How a release works: a tag `vX.Y.Z` pushed to GitHub starts `.github/workflows/release.yml`. It checks the tag, builds Linux, macOS and Windows, and creates a **draft** release with one zip per platform: the VST3, on macOS also the Audio Unit (checked with `auval`). A draft is not public. Publishing it is a second, separate decision.
 
 ## `/release publish`
 

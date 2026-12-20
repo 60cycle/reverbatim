@@ -7,9 +7,10 @@
 //   intro {act: play (its steps, on a demo) | yours (its last one, on the project) | close}
 //   open {url}: a page in the system's browser, from About. Only https
 //   openUpdate (the newer release's page in the system's browser) | skipUpdate (no reminder until the one after it)
+//   support {answer: later | never | supported}: the support card answered (SupportAsk.h); supported opens Ko-fi
 // Host -> page, {fn, args}, which calls window.reverbatim.<fn>(...args):
 //   setParams, setParam, setFit, setStatus, setFitView, setFits, setDragging, setListen, setAgain, setSample, setIntroduction,
-//   setVersion, setUpdate (version of a newer release, or "" for none), setCpu (REVERBATIM_DEV)
+//   setVersion, setUpdate (version of a newer release, or "" for none), askSupport (sessions), setCpu (REVERBATIM_DEV)
 
 #include <array>
 #include <memory>
@@ -27,9 +28,7 @@ public:
 	~ReverbatimWebEditor() override;
 
 	void resized() override;
-#if JUCE_LINUX || JUCE_BSD
-	void parentHierarchyChanged() override;
-#endif
+	void parentHierarchyChanged() override;	// on screen: a session, maybe the support card
 
 	// On Linux the page runs in WebKitGTK in another process: drags reach the plugin window, never the page,
 	// so the editor takes the drop. Elsewhere the WebView takes drops itself
@@ -66,6 +65,7 @@ private:
 	void pushSample();
 	void pushFits();
 	void pushUpdate();
+	void pushSupport();
 
 	// what the window shows and its controls move: the introduction's demo while there is one, or the project.
 	// What is loaded or dropped always goes to the project
@@ -122,6 +122,9 @@ private:
 
 	std::unique_ptr<juce::FileChooser> m_chooser;
 	juce::SharedResourcePointer<UpdateCheck> m_updates;	// one for all windows of this process
+	bool m_counted = false;	// this window's session
+	int m_supportAsk = 0;	// sessions, while the support card waits to be shown
+	int m_supportWait = 0;	// ticks of the page loaded and nothing under way
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ReverbatimWebEditor)
 };

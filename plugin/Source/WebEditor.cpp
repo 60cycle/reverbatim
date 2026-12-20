@@ -2,6 +2,7 @@
 
 #include "BinaryData.h"
 #include "FitLibrary.h"
+#include "SupportAsk.h"
 
 #if JUCE_LINUX || JUCE_BSD
  #include <dlfcn.h>
@@ -102,15 +103,13 @@ ReverbatimWebEditor::~ReverbatimWebEditor()
 	m_proc.sample().setPlaying(false);
 }
 
-#if JUCE_LINUX || JUCE_BSD
-// a Linux program has no icon in its file: the window of the standalone app brings it. In a host the window is the host's
 void ReverbatimWebEditor::parentHierarchyChanged()
 {
 	AudioProcessorEditor::parentHierarchyChanged();
-	if (m_proc.wrapperType != juce::AudioProcessor::wrapperType_Standalone) return;
-	if (auto* peer = getPeer()) peer->setIcon(juce::ImageCache::getFromMemory(BinaryData::iconsmall_png, BinaryData::iconsmall_pngSize));
+	// counted once the host has put the window on screen: a test that makes the editor never does
+	if (getPeer() == nullptr || std::exchange(m_counted, true)) return;
+	m_supportAsk = SupportAsk::opened();
 }
-#endif
 
 void ReverbatimWebEditor::endGestures()
 {
@@ -194,6 +193,13 @@ void ReverbatimWebEditor::onUiEvent(const juce::var& _msg)
 		if (const auto r = m_updates->newer(); r.url.isNotEmpty()) juce::URL(r.url).launchInDefaultBrowser();
 	}
 	else if (type == "skipUpdate") m_updates->skip();
+	else if (type == "support")
+	{
+		const auto answer = _msg["answer"].toString();
+		if (answer == "supported") juce::URL(SupportAsk::kKofi).launchInDefaultBrowser();
+		SupportAsk::answered(answer == "supported" ? SupportAsk::Answer::supported
+			: answer == "never" ? SupportAsk::Answer::never : SupportAsk::Answer::later);
+	}
 }
 
 namespace
@@ -366,6 +372,7 @@ void ReverbatimWebEditor::timerCallback()
 #endif
 	pushFits();
 	pushUpdate();
+	pushSupport();
 }
 
 void ReverbatimWebEditor::pushParams()
@@ -473,7 +480,7 @@ void ReverbatimWebEditor::pushSample()
 	if (sample != m_sent.sample)
 	{
 		m_sent.sample = sample;
-		call("setSample", { (sample & 1) != 0, (sample & 2) != 0, m_proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone, player.chosen() });
+		call("setSample", { (sample & 1) != 0, (sample & 2) != 0, player.chosen() });
 	}
 }
 
@@ -519,4 +526,15 @@ void ReverbatimWebEditor::pushUpdate()
 	if (serial == m_sent.update) return;
 	m_sent.update = serial;
 	call("setUpdate", { m_updates->newer().version });
+}
+
+// the support card, when it is time: a moment after the window opens, never over the introduction or a fit. The page
+// shows it unless the introduction or About is open; left unanswered, SupportAsk asks again a day later
+void ReverbatimWebEditor::pushSupport()
+{
+	if (m_supportAsk == 0) return;
+	const bool busy = m_proc.demo() != nullptr || m_proc.status().state == ReverbatimProcessor::State::Fitting;
+	m_supportWait = busy ? 0 : m_supportWait + 1;
+	if (m_supportWait < 21) return;	// 0.7 s
+	call("askSupport", { std::exchange(m_supportAsk, 0) });
 }

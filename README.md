@@ -14,7 +14,7 @@
 
 ---
 
-A free reverb plugin for Windows, macOS and Linux: VST3, Audio Unit on macOS, and a standalone app.
+A free reverb plugin for Windows, macOS and Linux: VST3, and Audio Unit on macOS.
 
 Drop in an impulse response (IR), the recording of how a room, hall, plate or reverb unit answers a single click.
 Reverbatim measures how it rings and fits an algorithmic reverb to it, with no tuning by ear. You keep the sound of
@@ -44,8 +44,7 @@ the room, and get every knob a recording can't give you.
 ## Install
 
 Grab the zip for your system from the [releases page](https://github.com/60cycle/reverbatim/releases). Each holds
-the VST3 plugin and the standalone app; the macOS one also the Audio Unit for Logic and GarageBand. Copy the plugin
-to your plugin folder, or run the app from anywhere.
+the VST3 plugin; the macOS one also the Audio Unit for Logic and GarageBand. Copy the plugin to your plugin folder.
 
 - **Windows 10/11 (64-bit):** `Reverbatim.vst3` into `C:\Program Files\Common Files\VST3`.
 - **macOS 10.15 or later (Apple Silicon or Intel):** `Reverbatim.vst3` into `~/Library/Audio/Plug-Ins/VST3`,
@@ -62,7 +61,7 @@ to your plugin folder, or run the app from anywhere.
 > xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Reverbatim.vst3
 > ```
 >
-> For the Audio Unit and the app, the same with the path to `Reverbatim.component` or `Reverbatim.app`.
+> For the Audio Unit, the same with the path to `Reverbatim.component`.
 
 ## Updates
 
@@ -75,9 +74,15 @@ request contains nothing but the installed version. What it found is kept in `up
 (see the [manual](docs/manual.md)). To turn the check off, put `{ "check": false }` in that file. On Linux the check
 needs libcurl, which nearly every system has; without it there is no check.
 
+Once you have used Reverbatim for a while (ten sessions, at least two days apart from the first), it asks once
+whether it is worth a coffee on [Ko-fi](https://ko-fi.com/patrickiel). *Not now* asks again in two weeks; *Don't
+show this again* or the coffee, never. The answer is kept in `60 Cycle/SupportAsk.settings` (under `~/.config` on Linux,
+`~/Library/Application Support` on macOS, `%APPDATA%` on Windows) and is shared with the other 60 Cycle plugins, so
+you are asked once for all of them.
+
 ## First five minutes
 
-1. Put Reverbatim on a bus or an aux send in any host that loads VST3 or Audio Units, or open the standalone app.
+1. Put Reverbatim on a bus or an aux send in any host that loads VST3 or Audio Units.
    The first time, it shows how it works in five steps, with sound; **?** at the top right brings that back.
 2. Choose a space from the menu at the top left, or drop an IR onto the window: WAV, AIFF, FLAC or Ogg, mono or
    stereo, up to 30 s.

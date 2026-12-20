@@ -17,10 +17,10 @@ juce_add_plugin(Reverbatim
 	PLUGIN_CODE Rfr1
 	PRODUCT_NAME "Reverbatim"
 	BUNDLE_ID io.github.60cycle.reverbatim
-	# drawn in the .svg files beside them. The small one, up to 128 px, has a larger mark. Not used on Linux: there the window sets it (WebEditor.cpp)
+	# drawn in the .svg files beside them. The small one, up to 128 px, has a larger mark. The bundles' icons on macOS
 	ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/../logo/icon.png
 	ICON_SMALL ${CMAKE_CURRENT_SOURCE_DIR}/../logo/icon-small.png
-	FORMATS VST3 AU Standalone	# AU exists on macOS only; JUCE leaves it out elsewhere
+	FORMATS VST3 AU	# AU exists on macOS only; JUCE leaves it out elsewhere. No standalone app: a plugin only
 	IS_SYNTH FALSE
 	NEEDS_MIDI_INPUT FALSE
 	NEEDS_MIDI_OUTPUT FALSE
@@ -38,6 +38,7 @@ target_sources(Reverbatim PRIVATE
 	Source/Parameters.cpp Source/Parameters.h
 	Source/PluginEditor.cpp Source/PluginEditor.h
 	Source/WebEditor.cpp Source/WebEditor.h Source/UpdateCheck.h
+	Source/SupportAsk.cpp Source/SupportAsk.h
 	Source/FitLibrary.cpp Source/FitLibrary.h)
 
 # the editor page is compiled in. It must be pure ASCII: WebKitGTK reads it as Latin-1 whatever it declares,
@@ -50,7 +51,7 @@ list(FILTER _pageBytes INCLUDE REGEX "^[89a-f]")
 if(_pageBytes)
 	message(FATAL_ERROR "ui/index.html has non-ASCII characters: write them as &hellip; (HTML) or \\u2026 (script)")
 endif()
-juce_add_binary_data(ReverbatimUi SOURCES ${REVERBATIM_PAGE} ${CMAKE_CURRENT_SOURCE_DIR}/../logo/icon-small.png)
+juce_add_binary_data(ReverbatimUi SOURCES ${REVERBATIM_PAGE})
 
 # the spaces Reverbatim comes with: the IR and its fit (factory/README.md). And the samples to hear them with (sample/README.md)
 set(REVERBATIM_FACTORY)

@@ -18,7 +18,7 @@ cat <<'NOTES'
 
 ---
 
-One zip per system: VST3 and standalone app for Linux, macOS (Apple Silicon and Intel, with the Audio Unit for Logic and GarageBand) and Windows. The README in the download explains how to install it, and how to allow it on macOS.
+One zip per system: the VST3 for Linux, macOS (Apple Silicon and Intel, with the Audio Unit for Logic and GarageBand) and Windows. The README in the download explains how to install it, and how to allow it on macOS.
 
 Free software under the GNU AGPL, version 3, with no warranty. The licences of all parts are in the `licenses` folder of each download.
 NOTES
