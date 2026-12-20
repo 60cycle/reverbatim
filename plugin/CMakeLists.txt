@@ -11,12 +11,12 @@ set(REVERBATIM_VST3_DIR "$ENV{HOME}/.vst3" CACHE PATH "Where the VST3 is copied 
 add_subdirectory(${THIRD_PARTY}/JUCE8 JUCE EXCLUDE_FROM_ALL)
 
 juce_add_plugin(Reverbatim
-	COMPANY_NAME "60cycle"
+	COMPANY_NAME "60 Cycle"
 	# the codes are from when it was called Refit: hosts know the plugin by them, so they stay
 	PLUGIN_MANUFACTURER_CODE Rfit
 	PLUGIN_CODE Rfr1
 	PRODUCT_NAME "Reverbatim"
-	BUNDLE_ID io.github.patrickiel.reverbatim
+	BUNDLE_ID io.github.60cycle.reverbatim
 	# drawn in the .svg files beside them. The small one, up to 128 px, has a larger mark. Not used on Linux: there the window sets it (WebEditor.cpp)
 	ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/../logo/icon.png
 	ICON_SMALL ${CMAKE_CURRENT_SOURCE_DIR}/../logo/icon-small.png
