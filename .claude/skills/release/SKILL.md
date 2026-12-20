@@ -14,7 +14,7 @@ How a release works: a tag `vX.Y.Z` pushed to GitHub starts `.github/workflows/r
 ## `/release publish`
 
 1. Find the draft: `gh release list --json tagName,isDraft,name`.
-2. Show the user its notes and assets (`gh release view <tag>`), and ask whether to publish it.
+2. Show the user its notes and assets (`gh release view <tag>`), and ask whether to publish it. The assets must be the three zips, Linux, macOS and Windows: say so if one is missing. Say too that publishing tells every installed copy: the update check (`plugin/Source/UpdateCheck.h`) reads GitHub's latest release, which is never a draft, and within a day each open window shows *Update X.Y.Z*, linking to this release.
 3. Only on a yes: `gh release edit <tag> --draft=false`. Report the release URL.
 
 ## `/release` with a version, a bump, or nothing

@@ -64,6 +64,17 @@ to your plugin folder, or run the app from anywhere.
 >
 > For the Audio Unit and the app, the same with the path to `Reverbatim.component` or `Reverbatim.app`.
 
+## Updates
+
+Reverbatim tells you when a newer version is out: *Update x.y.z* appears in the top bar. Click it to open the release
+page in your browser, and install it as the first time. Click × to skip that version; you hear about the next one.
+Nothing is downloaded or installed by itself.
+
+To find out, Reverbatim asks GitHub for the latest release, at most once a day and only while its window is open. The
+request contains nothing but the installed version. What it found is kept in `update.json`, next to the `fits` folder
+(see the [manual](docs/manual.md)). To turn the check off, put `{ "check": false }` in that file. On Linux the check
+needs libcurl, which nearly every system has; without it there is no check.
+
 ## First five minutes
 
 1. Put Reverbatim on a bus or an aux send in any host that loads VST3 or Audio Units, or open the standalone app.

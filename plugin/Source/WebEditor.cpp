@@ -89,6 +89,7 @@ ReverbatimWebEditor::ReverbatimWebEditor(ReverbatimProcessor& _p) : AudioProcess
 	setResizeLimits(g_w * 4 / 5, g_h * 4 / 5,	/* smaller, and the text is hard to read */ g_w * 2, g_h * 2);
 	setSize(g_w, g_h);
 	m_browser->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
+	m_updates->start();
 	startTimerHz(30);
 }
 
@@ -182,6 +183,17 @@ void ReverbatimWebEditor::onUiEvent(const juce::var& _msg)
 	else if (type == "fitAgain") m_proc.fitAgain();
 	else if (type == "cancel") m_proc.cancelFit();
 	else if (type == "intro") onIntroduction(_msg["act"].toString());
+	else if (type == "open")
+	{
+		// the page asks for its own links, but a web page should never start anything else on this computer
+		const auto url = _msg["url"].toString();
+		if (url.startsWith("https://")) juce::URL(url).launchInDefaultBrowser();
+	}
+	else if (type == "openUpdate")
+	{
+		if (const auto r = m_updates->newer(); r.url.isNotEmpty()) juce::URL(r.url).launchInDefaultBrowser();
+	}
+	else if (type == "skipUpdate") m_updates->skip();
 }
 
 namespace
@@ -281,6 +293,7 @@ void ReverbatimWebEditor::pushAll()
 		m_sent.value[static_cast<size_t>(i)] = p->getValue();
 		m_sent.text[static_cast<size_t>(i)] = p->getCurrentValueAsText();
 	}
+	call("setVersion", { juce::String(JucePlugin_VersionString) });
 	call("setParams", { juce::var(list) });	// a var: { list } alone would copy the array and spread it
 	m_sent.forget();
 	timerCallback();
@@ -352,6 +365,7 @@ void ReverbatimWebEditor::timerCallback()
 	pushCpu();
 #endif
 	pushFits();
+	pushUpdate();
 }
 
 void ReverbatimWebEditor::pushParams()
@@ -496,4 +510,13 @@ void ReverbatimWebEditor::pushFits()
 		spaces.add(juce::var(o));
 	}
 	call("setFits", { juce::var(list), juce::var(spaces) });
+}
+
+// a newer release, found by the update check: the bar offers it
+void ReverbatimWebEditor::pushUpdate()
+{
+	const auto serial = m_updates->serial();
+	if (serial == m_sent.update) return;
+	m_sent.update = serial;
+	call("setUpdate", { m_updates->newer().version });
 }

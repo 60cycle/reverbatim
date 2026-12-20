@@ -29,7 +29,10 @@ button:disabled { opacity: .45; cursor: default; background: var(--raise); }
 button:focus-visible { outline: 2px solid var(--rev); outline-offset: 2px; }
 
 #bar { flex: none; display: flex; align-items: center; gap: 12px; }
-#mark { flex: none; margin-right: 4px; }	/* logo/mark.svg */
+#mark { flex: none; }	/* logo/mark.svg */
+/* the mark opens About: what Reverbatim is, who makes it, and their other plugins */
+#about { flex: none; height: 44px; padding: 0 5px; margin: 0 -1px 0 -5px; background: none; }
+#about:hover { background: var(--raise); }
 /* the name of the fit opens the menu: the spaces Reverbatim comes with, and the saved fits. Drawn here: the system's own menu keeps neither the colours nor the font */
 /* what belongs together shares a box: the name and Load IR, the sample and which one */
 .box { display: flex; align-items: center; border-radius: 8px; background: var(--raise); }
@@ -89,6 +92,13 @@ button:focus-visible { outline: 2px solid var(--rev); outline-offset: 2px; }
 #which[hidden], #which[hidden] + .menu, #sample .rule[hidden] { display: none; }
 #samples { top: 44px; left: auto; right: 0; min-width: 130px; }
 /* as wide as its longest usual value, so that the bar holds still */
+/* a newer release is out: the plugin found it (UpdateCheck.h). The name opens its page, the cross skips it */
+#update { flex: none; }
+#update[hidden] { display: none; }
+#update button { color: var(--rev); }
+#updateOpen { border-radius: 8px 0 0 8px; padding: 0 12px 0 14px; }
+#updateSkip { border-radius: 0 8px 8px 0; width: 34px; padding: 0; color: var(--soft); font-size: 18px; }
+#updateSkip:hover { color: var(--ink); }
 #cpu { flex: none; min-width: 92px; margin-right: 6px; color: var(--soft); text-align: right; white-space: nowrap; }
 
 #chartBox { position: relative; flex: 1; min-height: 0; margin: 4px 0 4px; }
@@ -265,6 +275,34 @@ body.dragging #overlay { box-shadow: inset 0 0 0 2px var(--rev); }
 #cardText dd { margin: 0; }
 #card[data-step="yours"] { left: 416px; top: 406px; }
 #stage.yours #menu { z-index: 4; }
+/* About: over everything, the rest dimmed. A click beside it, Escape or the cross closes it */
+#aboutShade { position: absolute; inset: 0; z-index: 5; border-radius: 14px; background: rgba(11,19,17,.74); transition: opacity .2s, visibility .2s; }
+#aboutShade[hidden] { display: block; opacity: 0; visibility: hidden; }
+#aboutCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 780px; display: grid; grid-template-columns: 1fr 300px; overflow: hidden;
+  border-radius: 12px; background: var(--hover); box-shadow: 0 0 0 1px rgba(132,220,192,.4), 0 10px 30px rgba(0,0,0,.45); }
+#aboutCard .main { padding: 30px 32px 24px; text-align: center; }
+#aboutCard .main > svg { margin: 0 auto 12px; }
+#aboutCard h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; }
+#aboutVersion { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 0 7px; border-radius: 9px; background: var(--track); color: var(--soft);
+  font-size: 12px; line-height: 18px; font-weight: 500; letter-spacing: 0; }
+#aboutVersion:empty { display: none; }
+#aboutCard p { margin: 6px 0 0; color: var(--soft); }
+#aboutCard .by { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; color: var(--soft); }
+#aboutCard .by svg { fill: var(--ink); }
+#aboutCard .links { display: flex; justify-content: center; gap: 8px; margin-top: 22px; }
+#aboutCard .links button { background: var(--track); }
+#aboutCard .links button:hover { background: #3f5751; }
+#aboutCard .links .go { background: var(--rev); color: var(--on); font-weight: 600; }
+#aboutCard .links .go:hover { background: #9be6ce; }
+#aboutCard p.fine { margin-top: 18px; font-size: 13px; line-height: 18px; }
+#aboutCard .family { padding: 30px 18px 24px; background: var(--raise); text-align: left; }
+#aboutCard h3 { margin: 0 10px 10px; font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); }
+#aboutCard .family button { display: block; width: 100%; height: auto; padding: 8px 10px; background: none; text-align: left; line-height: 20px; white-space: normal; }
+#aboutCard .family button:hover { background: var(--hover); }
+#aboutCard .family b { display: block; font-weight: 600; }
+#aboutCard .family span { display: block; font-size: 13px; line-height: 18px; color: var(--soft); }
+#aboutClose { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; padding: 0; background: none; color: var(--soft); font-size: 20px; }
+#aboutClose:hover { background: var(--track); color: var(--ink); }
 /* only what is lit answers. The empty window's own words wait until it is over, unless a file is being dragged */
 body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
 #stage.locked * { pointer-events: none; }
@@ -281,7 +319,7 @@ body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
 <body>
 <div id="stage">
   <div id="bar">
-    <svg id="mark" width="30" height="34" viewBox="18 14 60 68" stroke-width="12" stroke-linejoin="round" aria-hidden="true"><path stroke="var(--ir)" d="M24 20V76"/><path stroke="var(--rev)" d="M42 20H55A17 17 0 0 1 55 54H46L68 76"/></svg>
+    <button id="about" aria-label="About Reverbatim"><svg id="mark" width="30" height="34" viewBox="18 14 60 68" stroke-width="12" stroke-linejoin="round" aria-hidden="true"><path stroke="var(--ir)" d="M24 20V76"/><path stroke="var(--rev)" d="M42 20H55A17 17 0 0 1 55 54H46L68 76"/></svg></button>
     <div id="source" class="box">
     <div id="pick">
       <button id="name" disabled aria-haspopup="true"><span class="num" id="fitName">Reverbatim</span><svg width="12" height="8" stroke-width="2" stroke-linejoin="round"><path d="M1 1.5l5 5 5-5"/></svg></button>
@@ -293,6 +331,7 @@ body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
     <button id="again" hidden>Fit again</button>
     <span class="gap"></span>
     <div id="cpu" hidden>CPU -</div>
+    <div id="update" class="box" hidden><button id="updateOpen"></button><i class="rule"></i><button id="updateSkip" aria-label="Skip this version">&times;</button></div>
     <div id="sample" class="box">
       <button id="play"></button>
       <i class="rule"></i>
@@ -326,6 +365,45 @@ body:not(.dragging) #stage.locked #overlay > * { visibility: hidden; }
     </div>
   </div>
   <div id="light" hidden></div>
+  <!-- About. Its buttons with a data-url open that page in the system's browser: the WebView itself never leaves this page -->
+  <div id="aboutShade" hidden>
+    <div id="aboutCard" role="dialog" aria-labelledby="aboutTitle">
+      <div class="main">
+        <svg width="44" height="50" viewBox="18 14 60 68" stroke-width="12" stroke-linejoin="round" aria-hidden="true"><path stroke="var(--ir)" d="M24 20V76"/><path stroke="var(--rev)" d="M42 20H55A17 17 0 0 1 55 54H46L68 76"/></svg>
+        <h2 id="aboutTitle">Reverbatim<span id="aboutVersion"></span></h2>
+        <p>An impulse response, turned into an algorithmic reverb you can play with.</p>
+        <div class="by">by <svg width="120" height="22" viewBox="0 0 371.41 66" role="img" aria-label="60 Cycle">
+          <path d="M5 18h42l-1 4H5zm-5 8h45l-1 4H0zm9 8h34l-1 4H9zM331.41 18h35v4h-36zm-2 8h42v4h-43zm-2 8h35v4h-36z"/>
+          <g transform="translate(61 3) skewX(-12)" fill-rule="evenodd">
+            <path d="M0 28.5a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0zM9 28.5a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0z"/>
+            <path d="M21 0H33.63L11.44 22.54L5.03 16.22z"/>
+            <path d="M41 23a17 23 0 1 0 34 0a17 23 0 1 0-34 0zM50 23a8 14 0 1 0 16 0a8 14 0 1 0-16 0z"/>
+            <path d="M129.62 8.22A23 23 0 1 0 129.62 37.78L122.34 31.68A13.5 13.5 0 1 1 122.34 14.32z"/>
+            <path d="M135.62 12h10l8.5 22L159.62 12h10L152.62 60h-10l5.5-14z"/>
+            <path d="M204.41 17.43A18 18 0 1 0 204.41 40.57L197.9 35.11A9.5 9.5 0 1 1 197.9 22.89z"/>
+            <path d="M210.41 0h9v46h-9z"/>
+            <path d="M261.16 32H234.41a9.5 9.5 0 0 0 16.28 3.11l6.51 5.46A18 18 0 1 1 261.16 32zM234.79 25a9.5 9.5 0 0 1 17.24 0z"/>
+          </g>
+        </svg></div>
+        <p>Free audio plugins and guitar rigs for Windows, macOS and Linux. Made in Austria.</p>
+        <div class="links">
+          <button data-url="https://github.com/60cycle">60 Cycle on GitHub</button>
+          <button data-url="https://plectrify.com">plectrify.com</button>
+          <button class="go" data-url="https://ko-fi.com/patrickiel">Ko-fi</button>
+        </div>
+        <p class="fine">Free and open source under the AGPL-3.0. Built with JUCE.</p>
+      </div>
+      <div class="family">
+        <h3>More from 60 Cycle</h3>
+        <button data-url="https://github.com/60cycle/plectrify"><b>Plectrify</b><span>Your pedalboard, without the DAW</span></button>
+        <button data-url="https://github.com/60cycle/prism-spiral"><b>Prism Spiral</b><span>Pitch-shifting harmonizer with a feedback loop</span></button>
+        <button data-url="https://github.com/60cycle/box4"><b>Box4</b><span>The DL4, MM4 and FM4 firmware, emulated</span></button>
+        <button data-url="https://github.com/60cycle/redbean"><b>Redbean</b><span>The PODxt firmware on an emulated DSP</span></button>
+        <button data-url="https://github.com/60cycle/echodock"><b>Echodock</b><span>The ToneCore Echo Park, emulated</span></button>
+      </div>
+      <button id="aboutClose" aria-label="Close">&times;</button>
+    </div>
+  </div>
   <div id="card" role="dialog" aria-labelledby="cardTitle" hidden>
     <h2 id="cardTitle"></h2>
     <div id="cardText" aria-live="polite"></div>
@@ -1213,6 +1291,25 @@ $("cardNext").addEventListener("click", (e) => {
 });
 $("cardSkip").addEventListener("click", () => { if (!tour) return; closeTour(); bridge.send("intro", { act: "close" }); });
 $("help").addEventListener("click", () => { if (!tour) showStep("welcome"); });
+
+// ---- About
+function openAbout(on) {
+  $("aboutShade").hidden = !on;
+  if (on) { openMenu(false); openSamples(false); setHint(null); $("aboutClose").focus(); }
+}
+$("about").addEventListener("click", () => { if (!tour) openAbout(true); });
+hintOn($("about"), () => "About Reverbatim and 60 Cycle, who make it");
+$("aboutClose").addEventListener("click", () => openAbout(false));
+$("aboutShade").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-url]");
+  if (b) { if (bridge.live) bridge.send("open", { url: b.dataset.url }); else window.open(b.dataset.url, "_blank"); }
+  else if (e.target === e.currentTarget) openAbout(false);
+});
+// ---- a newer release
+$("updateOpen").addEventListener("click", () => { if (bridge.live) bridge.send("openUpdate"); else window.open("https://github.com/60cycle/reverbatim/releases", "_blank"); });
+$("updateSkip").addEventListener("click", () => { window.reverbatim.setUpdate(""); setHint(null); bridge.send("skipUpdate"); });
+hintOn($("updateOpen"), () => `Reverbatim ${$("update").dataset.version} is out: opens its page in your browser, to download it`);
+hintOn($("updateSkip"), () => "Skip this version: no reminder until the next one");
 hintOn($("help"), () => "Introduction: how Reverbatim works, with sound. Your settings stay as they are");
 addEventListener("click", () => checkTour());
 // what is not lit cannot be clicked with the keyboard either
@@ -1224,6 +1321,7 @@ addEventListener("click", (e) => {
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   openMenu(false); openSamples(false);
+  if (!$("aboutShade").hidden) openAbout(false);
   if (statsDetail) { statsDetail = false; drawStats(); }
   if (tour) $("cardSkip").click();
 });
@@ -1287,6 +1385,8 @@ window.reverbatim = {
   setAgain(can) { $("again").hidden = !can; },
   setSample(on, heard, standalone, which) { sample = { on: !!on, heard: !!heard, standalone: !!standalone, which: which || 0 }; drawSample(); },
   setIntroduction(step) { if (tour?.step !== step) showStep(step, step === "welcome"); },
+  setVersion(v) { $("aboutVersion").textContent = v; },
+  setUpdate(v) { $("update").hidden = !v; $("update").dataset.version = v; $("updateOpen").textContent = v ? `Update ${v}` : ""; },
   setCpu(text) { $("cpu").hidden = false; $("cpu").textContent = `CPU ${text}`; },	// only a developer build calls it
 };
 if (bridge.live && window.__JUCE__.backend.addEventListener)
@@ -1304,6 +1404,8 @@ drawSample();
 
 // ---- outside the plugin (a browser): demo data, to look at the page
 if (!bridge.live) {
+  window.reverbatim.setVersion("dev");
+  if (new URLSearchParams(location.search).has("update")) window.reverbatim.setUpdate("9.9.9");	// index.html?update: as when a newer release is out
   const P = (id, name, def, value, text) => ({ id, name, default: def, value, text });
   window.reverbatim.setParams([P("mix", "Mix", .35, .35, "35 %"), P("predelay", "Pre-delay", 0, 0, "+0.0 ms"), P("size", "Size", .5, .5, "1.00x"),
     P("decay", "Decay", .5, .6, "1.32x"), P("damping", "Damping", .5, .5, "0 %"), P("early", "Early", .857, .857, "0.0 dB"),

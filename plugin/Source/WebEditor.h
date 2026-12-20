@@ -5,9 +5,11 @@
 //   loadIr | irData {name, data base64} | loadFit {name} | loadFactory {id} | fitAgain | cancel | listen {ir}
 //   sample {on, which: 0 piano, 1 drums, 2 vocal; left out, the one before}
 //   intro {act: play (its steps, on a demo) | yours (its last one, on the project) | close}
+//   open {url}: a page in the system's browser, from About. Only https
+//   openUpdate (the newer release's page in the system's browser) | skipUpdate (no reminder until the one after it)
 // Host -> page, {fn, args}, which calls window.reverbatim.<fn>(...args):
 //   setParams, setParam, setFit, setStatus, setFitView, setFits, setDragging, setListen, setAgain, setSample, setIntroduction,
-//   setCpu (REVERBATIM_DEV)
+//   setVersion, setUpdate (version of a newer release, or "" for none), setCpu (REVERBATIM_DEV)
 
 #include <array>
 #include <memory>
@@ -16,6 +18,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 
 #include "PluginProcessor.h"
+#include "UpdateCheck.h"
 
 class ReverbatimWebEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
@@ -62,6 +65,7 @@ private:
 	void pushAgain();
 	void pushSample();
 	void pushFits();
+	void pushUpdate();
 
 	// what the window shows and its controls move: the introduction's demo while there is one, or the project.
 	// What is loaded or dropped always goes to the project
@@ -92,6 +96,7 @@ private:
 		int again = -1;		// the fit can be made again
 		int sample = -1;	// the sample is on (bit 0), the host runs audio (bit 1), and which one (from bit 2)
 		int view = -1;		// serial of the running fit's view
+		uint32_t update = ~0u;	// serial of the update check
 #if REVERBATIM_DEV
 		juce::String cpu;
 #endif
@@ -101,6 +106,7 @@ private:
 		void forget()
 		{
 			serial = listen = again = sample = view = -1;
+			update = ~0u;
 			status.clear();
 			fits.clear();
 #if REVERBATIM_DEV
@@ -115,6 +121,7 @@ private:
 	int m_sampleStill = 0;	// ticks since it last went on
 
 	std::unique_ptr<juce::FileChooser> m_chooser;
+	juce::SharedResourcePointer<UpdateCheck> m_updates;	// one for all windows of this process
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ReverbatimWebEditor)
 };

@@ -29,6 +29,7 @@ juce_add_plugin(Reverbatim
 	VST3_COPY_DIR "${REVERBATIM_VST3_DIR}"
 	NEEDS_WEB_BROWSER TRUE
 	NEEDS_WEBVIEW2 TRUE
+	NEEDS_CURL TRUE    # the update check on Linux; opened only when used, see below
 	VST3_CATEGORIES Fx Reverb
 	AU_MAIN_TYPE kAudioUnitType_Effect)
 
@@ -36,7 +37,7 @@ target_sources(Reverbatim PRIVATE
 	Source/PluginProcessor.cpp Source/PluginProcessorFit.cpp Source/PluginProcessor.h Source/CpuMeter.h Source/SamplePlayer.h
 	Source/Parameters.cpp Source/Parameters.h
 	Source/PluginEditor.cpp Source/PluginEditor.h
-	Source/WebEditor.cpp Source/WebEditor.h
+	Source/WebEditor.cpp Source/WebEditor.h Source/UpdateCheck.h
 	Source/FitLibrary.cpp Source/FitLibrary.h)
 
 # the editor page is compiled in. It must be pure ASCII: WebKitGTK reads it as Latin-1 whatever it declares,
@@ -68,9 +69,15 @@ target_compile_definitions(Reverbatim PUBLIC
 	REVERBATIM_DEV=$<BOOL:${REVERBATIM_DEV}>
 	JUCE_WEB_BROWSER=1
 	JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-	JUCE_USE_CURL=0
+	JUCE_LOAD_CURL_SYMBOLS_LAZILY=1
 	JUCE_VST3_CAN_REPLACE_VST2=0
 	JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+# libcurl is opened when the update check runs: with --as-needed the binaries don't need it to load, and a system
+# without it only has no update check (build.yml checks this)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	target_link_options(Reverbatim PUBLIC LINKER:--as-needed)
+endif()
 
 target_link_libraries(Reverbatim PRIVATE
 	reverbatimcore

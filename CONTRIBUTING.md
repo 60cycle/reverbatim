@@ -19,7 +19,7 @@ ninja -C build
 Every build copies `Reverbatim.vst3` into `~/.vst3`; `-DREVERBATIM_COPY_PLUGIN=OFF` keeps it in the build folder.
 `-DREVERBATIM_LTO=OFF` makes rebuilds much faster while developing, and `-DREVERBATIM_DEV=ON` shows at the top of the
 window what the plugin takes right now, as a share of one core. On Linux the editor needs `libwebkit2gtk-4.1-dev` and
-`libgtk-3-dev` to build.
+`libgtk-3-dev` to build, and the update check `libcurl4-openssl-dev`.
 
 ## The command-line tools and the tests
 
