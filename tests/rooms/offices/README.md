@@ -23,7 +23,7 @@ Two positions of the loudspeaker in each room, heard by the first microphone (`M
 | `q301_s1` | VUT FIT Q301, office | 10.7 × 6.9 × 2.6 m | 0.50 s | `VUT_FIT_Q301/MicID01/SpkID01_20170910_T/01/RIR/IR_sweep_15s_45Hzto22kHz_FS16kHz.v00.wav` |
 | `q301_s4` | VUT FIT Q301, office | 10.7 × 6.9 × 2.6 m | 0.56 s | `VUT_FIT_Q301/MicID01/SpkID04_20170915_S/01/RIR/IR_sweep_15s_45Hzto22kHz_FS16kHz.v00.wav` |
 
-**Data**: BUT Speech@FIT Reverb Database, release 19_06 (`BUT_ReverbDB_rel_19_06_RIR-Only.tgz`), Brno University of Technology, https://speech.fit.vut.cz/software/but-speech-fit-reverb-database, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by that page; the archive's `read_me.txt` gives the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The article it goes with: I. Szöke, M. Skácel, L. Mošner, J. Paliesek and J. Černocký, *Building and evaluation of a real room impulse response dataset*, IEEE Journal of Selected Topics in Signal Processing 13(4), 2019, https://arxiv.org/abs/1811.06795.
+**Data**: BUT Speech@FIT Reverb Database, release 19_06 (`BUT_ReverbDB_rel_19_06_RIR-Only.tgz`), Brno University of Technology, https://speech.fit.vut.cz/software/but-speech-fit-reverb-database, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by that page; the archive's `read_me.txt` gives the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The files here are used and passed on under the CC BY 4.0 that the download page gives. The article it goes with: I. Szöke, M. Skácel, L. Mošner, J. Paliesek and J. Černocký, *Building and evaluation of a real room impulse response dataset*, IEEE Journal of Selected Topics in Signal Processing 13(4), 2019, https://arxiv.org/abs/1811.06795.
 
 ## What was changed
 
