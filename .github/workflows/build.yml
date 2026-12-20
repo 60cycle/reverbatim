@@ -1,0 +1,175 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']    # not tags: a version tag runs release.yml, which calls this workflow
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest Linux still offered: a binary needs at least the C library it was built with (glibc 2.35)
+          - name: Linux
+            os: ubuntu-22.04
+          - name: macOS
+            os: macos-latest
+          - name: Windows
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Keep line endings as committed (the JUCE patch must apply)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev \
+            libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev
+
+      - name: WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Register-PackageSource -Name nugetRepository -Location https://www.nuget.org/api/v2 -ProviderName NuGet -Force -ErrorAction SilentlyContinue
+          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.1901.177 -Source nugetRepository -Force
+
+      # third_party/ is not in the repository: the pinned version from the README
+      - name: JUCE
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 8.0.15 https://github.com/juce-framework/JUCE third_party/JUCE8
+          git -C third_party/JUCE8 apply ../../plugin/patches/juce8-linux-webview.patch
+
+      - name: Configure
+        shell: bash
+        run: |
+          opts=()
+          if [ "$RUNNER_OS" = "Linux" ]; then opts+=(-G Ninja); fi
+          if [ "$RUNNER_OS" = "macOS" ]; then opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"); fi
+          cmake -S . -B build "${opts[@]}" -DCMAKE_BUILD_TYPE=Release -DREVERBATIM_COPY_PLUGIN=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      # the fit, judged by numbers: synthetic IRs with a known answer, then the plugin processor offline
+      - name: Test
+        shell: bash
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
+          cmake --build build --config Release --target reverbatim-plugin-test --parallel
+          t=$(find build -name 'reverbatim-plugin-test' -type f -perm -u+x -o -name 'reverbatim-plugin-test.exe' -type f | head -1)
+          "$t"
+
+      # how close the fits come, as a table on the run's page: the rooms in factory/ and tests/rooms/, the IRs that may be
+      # passed on. Fails when a folder of them comes out above 1.25, or a room is not fitted at all
+      - name: How close the fits come
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          status=0
+          build/reverbatim-tune factory tests/rooms/* --each --most 1.25 > match.txt || status=$?
+          cat match.txt
+          { echo '### How close the fits come (1 = as close as a second recording of the room)'; echo '```'; cat match.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p out
+          a=build/plugin/Reverbatim_artefacts/Release
+          cp -R $a/VST3/Reverbatim.vst3 out/
+          cp -R $a/Standalone/* out/
+          if [ "$RUNNER_OS" = "macOS" ]; then cp -R $a/AU/Reverbatim.component out/; fi
+          # a binary must never travel without its licences and the pointer to its source
+          cp README.md out/
+          plugin/collect-licenses.sh out/licenses
+
+      # What the binaries need from the machine they run on. A build that needs more than the README promises fails here
+      - name: Check what the binaries need
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for f in out/Reverbatim.vst3/Contents/x86_64-linux/Reverbatim.so out/Reverbatim; do
+              glibc=$(objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -V -u | tail -1)
+              echo "$f needs $glibc"
+              if [ "$(printf '%s\n' GLIBC_2.35 "$glibc" | sort -V | tail -1)" != "GLIBC_2.35" ]; then
+                echo "::error::$f needs $glibc, more than glibc 2.35"; exit 1
+              fi
+              # the WebView's libraries are loaded by name when the editor opens. A name without a version at its end
+              # (libgtk-3.so) exists only where the development packages are, as on this runner: the editor stays empty elsewhere
+              libs=$(grep -a -o -E 'lib(webkit2gtk|javascriptcoregtk|soup|gtk|glib)-[0-9.]+\.so[.0-9]*' "$f" | sort -u)
+              echo "$f loads:" $libs
+              if [ -z "$libs" ] || echo "$libs" | grep -E '\.so$'; then
+                echo "::error::$f loads WebView libraries by names that only development packages install"; exit 1
+              fi
+            done
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            for f in out/Reverbatim.vst3/Contents/MacOS/Reverbatim out/Reverbatim.component/Contents/MacOS/Reverbatim out/Reverbatim.app/Contents/MacOS/Reverbatim; do
+              archs=$(lipo -archs "$f")
+              echo "$f: $archs"
+              for a in arm64 x86_64; do
+                case " $archs " in *" $a "*) ;; *) echo "::error::$f has no $a part"; exit 1;; esac
+                # an arm64 part cannot say less than macOS 11, the first one for Apple Silicon
+                min=$(vtool -arch $a -show-build "$f" | awk '$1 == "minos" { print $2 }')
+                echo "  $a: from macOS $min"
+                want=10.15; if [ "$a" = "arm64" ]; then want=11.0; fi
+                if [ "$(printf '%s\n' "$want" "$min" | sort -V | tail -1)" != "$want" ]; then
+                  echo "::error::$f ($a) needs macOS $min, more than $want"; exit 1
+                fi
+              done
+            done
+          else
+            vs="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath)"
+            dumpbin="$(find "$(cygpath -u "$vs")/VC/Tools/MSVC" -path '*Hostx64/x64/dumpbin.exe' | sort | tail -1)"
+            for f in out/Reverbatim.vst3/Contents/x86_64-win/Reverbatim.vst3 out/Reverbatim.exe; do
+              dlls=$("$dumpbin" -dependents "$f" | grep -i '\.dll' | tr -d ' \r' | sort | tr '\n' ' ')
+              echo "$f: $dlls"
+              if echo "$dlls" | grep -i -E 'msvcp|vcruntime|ucrtbase|api-ms-win-crt'; then
+                echo "::error::$f needs the Visual C++ runtime"; exit 1
+              fi
+            done
+          fi
+
+      # What Logic and GarageBand do before they offer an Audio Unit: one that fails here does not show up there.
+      # The codes are PLUGIN_CODE and PLUGIN_MANUFACTURER_CODE in plugin/CMakeLists.txt
+      - name: Validate the Audio Unit
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R out/Reverbatim.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true    # so that the new component is seen
+          auval -v aufx Rfr1 Rfit
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reverbatim-${{ matrix.name }}
+          path: out
+
+      # One archive per platform, for releases. An artifact drops the executable bits; a zip made here keeps them.
+      - name: Package
+        shell: bash
+        run: |
+          cd out
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip -bso0 ../Reverbatim-${{ matrix.name }}.zip .
+          else
+            zip -r -y -q ../Reverbatim-${{ matrix.name }}.zip .
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.name }}
+          path: Reverbatim-${{ matrix.name }}.zip
+          compression-level: 0

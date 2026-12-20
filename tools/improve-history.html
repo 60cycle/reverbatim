@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverbatim: what tools/improve.sh changed</title>
+<!-- tools/improve.sh copies this page next to its history (improve-history/ by default) and writes history.js beside it,
+     one entry per run: open improve-history/index.html. Lower is closer: 1 = as close as a second recording of the room -->
+<style>
+.viz-root {
+	color-scheme: light;
+	--surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e4e4e0; --grid: #ececea;
+	--text-primary: #191919; --text-secondary: #666666;
+	--series-0: #191919; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+	--closer: #257de0; --further: #ec4647; --neutral: #c9c9c9;
+	--good: #008a17; --bad: #d03b3b; --warn: #b77b00;
+}
+@media (prefers-color-scheme: dark) {
+	:root:where(:not([data-theme="light"])) .viz-root {
+		color-scheme: dark;
+		--surface-0: #111111; --surface-1: #191919; --line: #303030; --grid: #262626;
+		--text-primary: #efefef; --text-secondary: #9c9c9c;
+		--series-0: #efefef; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+		--closer: #338ced; --further: #eb6263; --neutral: #4a4a4a;
+		--good: #0aac23; --bad: #eb6263; --warn: #d28e05;
+	}
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 24px; }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { color: var(--text-secondary); font-weight: 500; }
+tbody tr.run { cursor: pointer; }
+tbody tr.run:hover { background: var(--grid); }
+tbody tr.sel { background: var(--grid); box-shadow: inset 3px 0 0 var(--series-1); }
+td.wrap { white-space: normal; text-align: left; color: var(--text-secondary); max-width: 420px; }
+.pill { display: inline-block; padding: 0 7px; border-radius: 9px; font-size: 12px; border: 1px solid currentColor; }
+.o-better { color: var(--good); } .o-tests { color: var(--bad); } .o-exam { color: var(--warn); } .o-nothing { color: var(--text-secondary); }
+.closer { color: var(--closer); } .further { color: var(--further); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line);
+	border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 360px; }
+.tip b { font-weight: 600; }
+.tip .k { color: var(--text-secondary); }
+.empty { color: var(--text-secondary); padding: 40px; text-align: center; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+pre { font-size: 12px; overflow-x: auto; }
+</style>
+</head>
+<body class="viz-root">
+<main id="app"></main>
+<div class="tip" id="tip"></div>
+<script src="history.js"></script>
+<script>
+"use strict";
+const RUNS = window.RUNS || [];
+// the runs the tuner finished: an interrupted one, or one whose build failed, is in the list only
+const DONE = RUNS.filter(r => r.tune);
+const app = document.getElementById("app"), tip = document.getElementById("tip");
+const NS = "http://www.w3.org/2000/svg";
+const COLS = ["match", "tone", "toneDb", "handOver", "stereo", "density", "ringing", "earlyMs", "fitSec"];
+const COL_LABEL = { match: "match", tone: "tone", toneDb: "tone dB", handOver: "hand-over", stereo: "stereo", density: "density", ringing: "ringing", earlyMs: "early ms", fitSec: "fit s" };
+const GROUPS = ["learn", "gate", "exam"];
+const OUTCOME = { better: "kept, tests pass", "tests failed": "tests failed, put back", "exam failed": "exam not passed", nothing: "nothing better", interrupted: "interrupted", "build failed": "build failed" };
+const OCLASS = { better: "o-better", "tests failed": "o-tests", "exam failed": "o-exam", nothing: "o-nothing", interrupted: "o-nothing", "build failed": "o-tests" };
+
+const el = (tag, attrs = {}, ...kids) => {
+	const e = tag.startsWith("svg:") ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
+	for (const [k, v] of Object.entries(attrs)) {
+		if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
+		else if (k === "html") e.innerHTML = v;
+		else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v);
+	}
+	for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+	return e;
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const f2 = v => v == null || !isFinite(v) ? "–" : v.toFixed(2);
+const pct = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(100 * v).toFixed(1) + " %";
+const when = s => s ? s.replace("T", " ").replace(/:\d\d([+-Z].*)?$/, "") : "";
+
+function showTip(ev, html) {
+	tip.innerHTML = html;
+	tip.style.display = "block";
+	const r = tip.getBoundingClientRect();
+	let x = ev.clientX + 14, y = ev.clientY + 14;
+	if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+	if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+	tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+// like the tuner's table: the match as a geometric mean, the parts as plain ones
+function summarize(rooms, results, want) {
+	let log = 0, n = 0;
+	const sums = COLS.map(() => 0);
+	rooms.forEach((r, i) => {
+		const v = results && results[i];
+		if (!v || !want(r)) return;
+		log += Math.log(v[0]); n++;
+		for (let c = 1; c < COLS.length; c++) sums[c] += v[c];
+	});
+	if (!n) return null;
+	const out = { n, match: Math.exp(log / n) };
+	for (let c = 1; c < COLS.length; c++) out[COLS[c]] = sums[c] / n;
+	return out;
+}
+const final = run => run.tune.after && run.outcome === "better" ? run.tune.after : run.tune.before;
+const lines = run => {
+	const t = run.tune, folders = [...new Set(t.rooms.map(r => r.folder))];
+	return [
+		...GROUPS.map(g => ({ name: g, kind: "group", want: r => r.group === g })),
+		...folders.map(f => ({ name: f, kind: "folder", want: r => r.folder === f })),
+		{ name: "all", kind: "all", want: () => true },
+	];
+};
+
+let selected = RUNS.length - 1;
+
+function render() {
+	app.replaceChildren();
+	app.append(el("div", {},
+		el("h1", {}, "What tools/improve.sh changed"),
+		el("p", { class: "sub" }, RUNS.length ? `${RUNS.length} run${RUNS.length > 1 ? "s" : ""}, the last on ${when(RUNS[RUNS.length - 1].when)}. Lower is closer: 1 = as close as a second recording of the room.` : "")));
+	if (!RUNS.length) { app.append(el("div", { class: "card empty" }, "No runs yet: tools/improve.sh <minutes> records each one here.")); return; }
+	if (DONE.length) app.append(trajectory());
+	app.append(runsTable());
+	const run = RUNS[selected];
+	if (!run.tune) {
+		app.append(el("div", { class: "card" }, el("h2", {}, `Run ${selected + 1}: ${when(run.when)}`),
+			el("p", { class: "sub" }, `${OUTCOME[run.outcome] || run.outcome} · commit ${run.commit}: the tuner did not finish, so nothing was measured or changed.`),
+			run.log ? el("pre", {}, run.log) : null));
+		return;
+	}
+	app.append(el("div", { class: "card" },
+		el("h2", {}, `Run ${selected + 1}: ${when(run.when)}`),
+		el("p", { class: "sub" }, `${OUTCOME[run.outcome] || run.outcome} · commit ${run.commit} · fitter version ${run.version} · seed ${run.tune.seed} · ${run.tune.minutes} min · ${run.tune.tried} changes tried, ${run.tune.steps.filter(s => s.kept).length} kept` +
+			(run.tune.exam ? ` · exam ${pct(run.tune.exam.mean)} closer (± ${(100 * run.tune.exam.error).toFixed(1)})` : "")),
+		run.tune.after ? null : el("p", { class: "sub" }, "Nothing was kept in this run, so there is no “after”: the tables show where it started.")));
+	app.append(el("div", { class: "two" }, constantsCard(run), groupsCard(run)));
+	app.append(roomsCard(run), stepsCard(run), constantsOverRuns());
+	if (run.log) app.append(el("div", { class: "card" }, el("details", {}, el("summary", {}, "the tuner's log of this run"), el("pre", {}, run.log))));
+}
+
+// 1. the match over the runs: where each run left the fitter
+function trajectory() {
+	const RUNS = DONE;
+	const series = [
+		{ name: "all", color: "var(--series-0)", want: () => true, width: 2.5 },
+		{ name: "learn", color: "var(--series-1)", want: r => r.group === "learn" },
+		{ name: "gate", color: "var(--series-2)", want: r => r.group === "gate" },
+		{ name: "exam", color: "var(--series-3)", want: r => r.group === "exam" },
+	];
+	// point 0: where the first run started; point i: where run i left it
+	const at = (rooms, res, want) => { const x = summarize(rooms, res, want); return x ? x.match : null; };
+	const pts = series.map(s => [at(RUNS[0].tune.rooms, RUNS[0].tune.before, s.want), ...RUNS.map(run => at(run.tune.rooms, final(run), s.want))]);
+	const firstBefore = summarize(RUNS[0].tune.rooms, RUNS[0].tune.before, () => true);
+	const W = 1100, H = 240, m = { l: 44, r: 54, t: 12, b: 28 };
+	const all = pts.flat().filter(v => v != null);
+	let lo = Math.min(...all), hi = Math.max(...all);
+	const pad = Math.max(0.02, (hi - lo) * 0.12); lo -= pad; hi += pad;
+	const n = RUNS.length + 1;
+	const X = i => m.l + i * (W - m.l - m.r) / (n - 1);
+	const Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+	const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "match after each run" });
+	const ticks = 4;
+	for (let k = 0; k <= ticks; k++) {
+		const v = lo + (hi - lo) * k / ticks;
+		svg.append(el("svg:line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }),
+			el("svg:text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, v.toFixed(2)));
+	}
+	svg.append(el("svg:text", { x: X(0), y: H - 8, "text-anchor": "middle" }, "start"));
+	RUNS.forEach((run, i) => {
+		if (n <= 24 || (i + 1) % Math.ceil(n / 24) === 0) svg.append(el("svg:text", { x: X(i + 1), y: H - 8, "text-anchor": "middle" }, String(window.RUNS.indexOf(run) + 1)));
+	});
+	const ends = [];
+	series.forEach((s, si) => {
+		const p = pts[si];
+		let d = "";
+		p.forEach((v, i) => { if (v != null) d += (d && p[i - 1] != null ? "L" : "M") + X(i) + " " + Y(v); });
+		svg.append(el("svg:path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+		p.forEach((v, i) => {
+			if (v == null) return;
+			const kept = i === 0 || RUNS[i - 1].outcome === "better";
+			svg.append(el("svg:circle", { cx: X(i), cy: Y(v), r: kept ? 4.5 : 3.5, fill: kept ? s.color : "var(--surface-1)", stroke: s.color, "stroke-width": 2 }));
+		});
+		const lastI = p.map((v, i) => v != null ? i : -1).filter(i => i >= 0).pop();
+		if (lastI != null) ends.push({ x: X(lastI) + 9, y: Y(p[lastI]) + 4, name: s.name });
+	});
+	// the names at the ends, pushed apart where lines end close together
+	ends.sort((a, b) => a.y - b.y);
+	for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 13);
+	for (const e of ends) svg.append(el("svg:text", { x: e.x, y: e.y, style: "fill:var(--text-primary)" }, e.name));
+	// hover: a column per run
+	const band = (W - m.l - m.r) / (n - 1);
+	const cross = el("svg:line", { y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-dasharray": "3 3", visibility: "hidden" });
+	svg.append(cross);
+	RUNS.forEach((run, i) => {
+		const before = summarize(run.tune.rooms, run.tune.before, () => true);
+		const xi = X(i + 1);
+		svg.append(el("svg:rect", {
+			x: xi - band / 2, y: 0, width: band, height: H, fill: "transparent", style: "cursor:pointer",
+			on: {
+				mousemove: ev => {
+					cross.setAttribute("x1", xi); cross.setAttribute("x2", xi); cross.setAttribute("visibility", "visible");
+					showTip(ev, `<b>Run ${window.RUNS.indexOf(run) + 1}</b> · ${esc(when(run.when))}<br><span class="${OCLASS[run.outcome] || ""}">${esc(OUTCOME[run.outcome] || run.outcome)}</span><br>` +
+						series.map((s, si) => `<span class="k">${s.name}</span> ${f2(pts[si][i + 1])}`).join(" · ") +
+						(before && run.outcome === "better" ? `<br><span class="k">all, before this run</span> ${f2(before.match)}` : "") +
+						`<br><span class="k">${esc(changes(run))}</span>`);
+				},
+				mouseleave: () => { cross.setAttribute("visibility", "hidden"); hideTip(); },
+				click: () => { selected = window.RUNS.indexOf(run); hideTip(); render(); },
+			},
+		}));
+	});
+	return el("div", { class: "card" },
+		el("h2", {}, "How close the fits come, after each run"),
+		el("p", { class: "sub" }, "Each point is where a run left the fitter, over the IRs it was given (lower is closer); “start” is where the first one began" +
+			(firstBefore ? ` (${f2(firstBefore.match)} over all)` : "") + ". Click a run to see what it changed."),
+		el("div", { class: "legend" }, series.map(s => el("span", {}, el("i", { style: `background:${s.color}` }), s.name))),
+		svg);
+}
+
+function changes(run) {
+	const t = run.tune, d = t.constants.filter(c => t.from[c.name] !== t.to[c.name]).map(c => `${c.name} ${t.from[c.name]} → ${t.to[c.name]}`);
+	return d.length ? d.join(", ") : "no constant changed";
+}
+
+// 2. the runs, one a line
+function runsTable() {
+	const body = el("tbody");
+	RUNS.forEach((run, i) => {
+		const t = run.tune || { rooms: [], steps: [], tried: "–", minutes: "–" };
+		const b = run.tune && summarize(t.rooms, t.before, () => true), a = run.tune && summarize(t.rooms, final(run), () => true);
+		const d = b && a ? a.match / b.match - 1 : 0;
+		body.prepend(el("tr", { class: "run" + (i === selected ? " sel" : ""), on: { click: () => { selected = i; render(); } } },
+			el("td", {}, String(i + 1)),
+			el("td", { class: "l" }, when(run.when)),
+			el("td", { class: "l" }, el("span", { class: "pill " + (OCLASS[run.outcome] || "") }, OUTCOME[run.outcome] || run.outcome)),
+			el("td", {}, String(t.minutes)),
+			el("td", {}, run.tune ? `${t.steps.filter(s => s.kept).length} / ${t.tried}` : "–"),
+			el("td", {}, b ? f2(b.match) : "–"),
+			el("td", {}, a ? f2(a.match) : "–"),
+			el("td", { class: d < -0.0005 ? "closer" : d > 0.0005 ? "further" : "" }, run.outcome === "better" ? pct(d) : "–"),
+			el("td", {}, t.exam ? pct(t.exam.mean) : "–"),
+			el("td", { class: "wrap" }, run.tune ? changes(run) : "")));
+	});
+	return el("div", { class: "card" },
+		el("h2", {}, "The runs"),
+		el("p", { class: "sub" }, "“all” is the match over every IR before and after the run; exam: how much closer the IRs that had no say came (a log ratio). The newest first."),
+		el("div", { style: "overflow-x:auto" }, el("table", {},
+			el("thead", {}, el("tr", {}, ["#", "when", "outcome", "min", "kept / tried", "all before", "all after", "change", "exam", "constants"].map((h, k) => el("th", { class: k === 1 || k === 2 || k === 9 ? "l" : "" }, h)))),
+			body)));
+}
+
+// 3a. each constant in its range: where it was, where it went
+function constantsCard(run) {
+	const t = run.tune, W = 540, row = 30, m = { l: 112, r: 14 };
+	const H = t.constants.length * row + 8;
+	const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "constants before and after" });
+	const pos = (c, v) => {
+		const u = c.min > 0 ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min);
+		return m.l + Math.max(0, Math.min(1, u)) * (W - m.l - m.r);
+	};
+	t.constants.forEach((c, k) => {
+		const y = 16 + k * row, a = t.from[c.name], b = t.to[c.name], moved = a !== b;
+		svg.append(el("svg:text", { x: 0, y: y + 4, style: moved ? "fill:var(--text-primary);font-weight:600" : "" }, c.name));
+		svg.append(el("svg:line", { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 4, "stroke-linecap": "round" }));
+		if (moved) {
+			const x1 = pos(c, a), x2 = pos(c, b);
+			svg.append(el("svg:line", { x1, x2, y1: y, y2: y, stroke: "var(--series-1)", "stroke-width": 2 }));
+			svg.append(el("svg:circle", { cx: x1, cy: y, r: 4.5, fill: "var(--surface-1)", stroke: "var(--series-1)", "stroke-width": 2 }));
+			svg.append(el("svg:circle", { cx: x2, cy: y, r: 5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }));
+			svg.append(el("svg:text", { x: x2, y: y - 8, "text-anchor": "middle", style: "fill:var(--text-primary)" }, String(b)));
+		} else svg.append(el("svg:circle", { cx: pos(c, a), cy: y, r: 3.5, fill: "var(--neutral)" }));
+		svg.append(el("svg:rect", {
+			x: 0, y: y - row / 2, width: W, height: row, fill: "transparent",
+			on: {
+				mousemove: ev => showTip(ev, `<b>${esc(c.name)}</b>: ${esc(c.what)}<br>${moved ? `${a} → <b>${b}</b>` : `${a}, not changed`}<br><span class="k">range ${c.min} … ${c.max}${c.min > 0 ? " (drawn as ratios)" : ""}</span>`),
+				mouseleave: hideTip,
+			},
+		}));
+	});
+	return el("div", { class: "card" },
+		el("h2", {}, "The constants"),
+		el("p", { class: "sub" }, "Each in its range (fit/Tuning.inc). Hollow: where the run found it; filled: where it left it."),
+		svg);
+}
+
+// 3b. groups and folders, before and after, in each part of the match
+function groupsCard(run) {
+	const t = run.tune, after = t.after;
+	const body = el("tbody");
+	for (const ln of lines(run)) {
+		const b = summarize(t.rooms, t.before, ln.want), a = after ? summarize(t.rooms, after, ln.want) : null;
+		if (!b) continue;
+		const d = a ? a.match / b.match - 1 : null;
+		body.append(el("tr", { style: ln.kind === "all" ? "font-weight:600" : "" },
+			el("td", {}, ln.name + (ln.kind === "group" ? "" : ln.kind === "folder" ? " /" : "")),
+			el("td", {}, String(b.n)),
+			el("td", {}, f2(b.match)),
+			el("td", {}, a ? f2(a.match) : "–"),
+			el("td", { class: d == null ? "" : d < -0.0005 ? "closer" : d > 0.0005 ? "further" : "" }, d == null ? "–" : pct(d))));
+	}
+	const parts = el("tbody");
+	const all = () => true;
+	const b = summarize(t.rooms, t.before, all), a = after ? summarize(t.rooms, after, all) : null;
+	for (const c of COLS.slice(1)) {
+		const d = a ? a[c] - b[c] : null;
+		const lowerBetter = c !== "fitSec" && c !== "earlyMs";
+		parts.append(el("tr", {},
+			el("td", {}, COL_LABEL[c]),
+			el("td", {}, c === "earlyMs" ? b[c].toFixed(0) : f2(b[c])),
+			el("td", {}, a ? (c === "earlyMs" ? a[c].toFixed(0) : f2(a[c])) : "–"),
+			el("td", { class: d == null || !lowerBetter || Math.abs(d) < 0.005 ? "" : d < 0 ? "closer" : "further" }, d == null ? "–" : (d > 0 ? "+" : "") + (c === "earlyMs" ? d.toFixed(0) : d.toFixed(2)))));
+	}
+	return el("div", { class: "card" },
+		el("h2", {}, "Groups and folders"),
+		el("p", { class: "sub" }, "learn decided, gate had to agree, exam had no say. Blue: closer; red: further."),
+		el("table", {}, el("thead", {}, el("tr", {}, ["", "IRs", "before", "after", "change"].map(h => el("th", {}, h)))), body),
+		el("h2", { style: "margin-top:16px" }, "The parts of the match, over all"),
+		el("table", {}, el("thead", {}, el("tr", {}, ["", "before", "after", "change"].map(h => el("th", {}, h)))), parts));
+}
+
+// 3c. each IR: how much closer or further it came
+function roomsCard(run) {
+	const t = run.tune;
+	const card = el("div", { class: "card" }, el("h2", {}, "Each IR"));
+	if (!t.after) {
+		card.append(el("p", { class: "sub" }, "Nothing was kept, so no IR changed. Where each one started:"));
+	}
+	const rows = t.rooms.map((r, i) => ({ r, i, b: t.before[i], a: t.after ? t.after[i] : null }))
+		.filter(x => x.b)
+		.map(x => ({ ...x, d: x.a ? x.a[0] / x.b[0] - 1 : 0 }))
+		.sort((p, q) => t.after ? p.d - q.d : q.b[0] - p.b[0]);
+	const row = 18, W = 1100, nameW = 300, H = rows.length * row + 30;
+	const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "change per IR" });
+	const plotL = nameW + 70, plotR = W - 70;
+	let X, zero;
+	if (t.after) {
+		const lim = Math.max(0.02, ...rows.map(x => Math.abs(x.d)));
+		zero = (plotL + plotR) / 2;
+		X = d => zero + d / lim * (plotR - plotL) / 2;
+		svg.append(el("svg:line", { x1: zero, x2: zero, y1: 6, y2: H - 18, stroke: "var(--text-secondary)" }));
+		svg.append(el("svg:text", { x: plotL, y: H - 4 }, "← closer"), el("svg:text", { x: plotR, y: H - 4, "text-anchor": "end" }, "further →"));
+	} else {
+		const hi = Math.max(...rows.map(x => x.b[0]));
+		X = v => plotL + v / hi * (plotR - plotL);
+		zero = plotL;
+		const one = X(1);
+		svg.append(el("svg:line", { x1: one, x2: one, y1: 6, y2: H - 18, stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }),
+			el("svg:text", { x: one, y: H - 4, "text-anchor": "middle" }, "1 = a second recording"));
+	}
+	rows.forEach((x, k) => {
+		const y = 10 + k * row;
+		svg.append(el("svg:text", { x: 0, y: y + 9 }, `${x.r.group.padEnd(5, " ")}  ${x.r.folder} / ${x.r.name}`.slice(0, 52)));
+		let x1, x2, color;
+		if (t.after) { x1 = Math.min(zero, X(x.d)); x2 = Math.max(zero, X(x.d)); color = x.d < 0 ? "var(--closer)" : "var(--further)"; }
+		else { x1 = zero; x2 = X(x.b[0]); color = "var(--neutral)"; }
+		svg.append(el("svg:rect", { x: x1, y: y + 1, width: Math.max(1.5, x2 - x1), height: row - 5, rx: 2, fill: color }));
+		const label = t.after ? `${f2(x.b[0])} → ${f2(x.a[0])}` : f2(x.b[0]);
+		svg.append(el("svg:text", { x: t.after ? (x.d < 0 ? x1 - 6 : x2 + 6) : x2 + 6, y: y + 9, "text-anchor": t.after && x.d < 0 ? "end" : "start" }, label));
+		svg.append(el("svg:rect", {
+			x: 0, y, width: W, height: row, fill: "transparent",
+			on: {
+				mousemove: ev => showTip(ev, `<b>${esc(x.r.folder)} / ${esc(x.r.name)}</b> <span class="k">(${x.r.group})</span><br><table>` +
+					`<tr><th></th><th>before</th>${x.a ? "<th>after</th>" : ""}</tr>` +
+					COLS.map((c, ci) => `<tr><td>${COL_LABEL[c]}</td><td>${f2(x.b[ci])}</td>${x.a ? `<td>${f2(x.a[ci])}</td>` : ""}</tr>`).join("") + "</table>"),
+				mouseleave: hideTip,
+			},
+		}));
+	});
+	card.append(el("p", { class: "sub" }, t.after ? "The match after the run against before it, as a change; blue came closer, red went further. Hover for the parts." : "Furthest first. Hover for the parts."), svg);
+	return card;
+}
+
+// 3d. what the run tried, step by step
+function stepsCard(run) {
+	const s = run.tune.steps;
+	const card = el("div", { class: "card" }, el("h2", {}, "What it tried"));
+	if (!s.length) { card.append(el("p", { class: "sub" }, `${run.tune.tried} changes tried; none of them brought the learn group closer by enough to try it on the gate group.`)); return card; }
+	const W = 1100, H = 200, m = { l: 54, r: 16, t: 12, b: 28 };
+	const vals = s.flatMap(x => [x.learn, x.gate]);
+	const lo = Math.min(0, ...vals), hi = Math.max(0.001, ...vals);
+	const maxT = Math.max(...s.map(x => x.tried), run.tune.tried || 1);
+	const X = v => m.l + v / maxT * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo || 1) * (H - m.t - m.b);
+	const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "steps" });
+	for (const v of [lo, 0, hi]) svg.append(el("svg:line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--text-secondary)" : "var(--grid)" }),
+		el("svg:text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, (100 * v).toFixed(1) + "%"));
+	svg.append(el("svg:text", { x: W - m.r, y: H - 6, "text-anchor": "end" }, "changes tried →"));
+	for (const x of s) {
+		svg.append(el("svg:line", { x1: X(x.tried), x2: X(x.tried), y1: Y(x.learn), y2: Y(x.gate), stroke: "var(--grid)", "stroke-width": 2 }));
+		svg.append(el("svg:circle", { cx: X(x.tried), cy: Y(x.learn), r: 4.5, fill: x.kept ? "var(--series-1)" : "var(--surface-1)", stroke: "var(--series-1)", "stroke-width": 2 }));
+		svg.append(el("svg:circle", { cx: X(x.tried), cy: Y(x.gate), r: 4.5, fill: x.kept ? "var(--series-2)" : "var(--surface-1)", stroke: "var(--series-2)", "stroke-width": 2 }));
+		svg.append(el("svg:rect", {
+			x: X(x.tried) - 8, y: 0, width: 16, height: H, fill: "transparent",
+			on: { mousemove: ev => showTip(ev, `<b>after ${x.tried} tried</b>: ${x.kept ? "kept" : "not kept"}<br><span class="k">learn</span> ${pct(x.learn)} · <span class="k">gate</span> ${pct(x.gate)}<br>${esc(x.what)}`), mouseleave: hideTip },
+		}));
+	}
+	card.append(el("p", { class: "sub" }, `Each change that brought the learn group closer was tried on the gate group; filled: kept. ${s.filter(x => x.kept).length} of ${s.length} kept, ${run.tune.tried} tried in all.`),
+		el("div", { class: "legend" }, el("span", {}, el("i", { class: "dot", style: "background:var(--series-1)" }), "learn, closer by"), el("span", {}, el("i", { class: "dot", style: "background:var(--series-2)" }), "gate, closer by")),
+		svg);
+	return card;
+}
+
+// 4. every constant over the runs, in its range
+function constantsOverRuns() {
+	const card = el("div", { class: "card" }, el("h2", {}, "The constants over the runs"),
+		el("p", { class: "sub" }, "Where each run left each constant, in its range (bottom: the least it may be, top: the most). Filled: the run kept a change."));
+	const RUNS = DONE;
+	if (RUNS.length < 2) { card.append(el("p", { class: "sub" }, "After a second run.")); return card; }
+	const cs = RUNS[RUNS.length - 1].tune.constants;
+	const grid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px" });
+	const W = 200, H = 70, m = { l: 4, r: 4, t: 6, b: 6 }, n = RUNS.length;
+	for (const c of cs) {
+		const vals = RUNS.map(r => { const t = final(r) === r.tune.after ? r.tune.to : r.tune.from; return t[c.name]; });
+		const u = v => v == null ? null : c.min > 0 ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min);
+		const X = i => m.l + i * (W - m.l - m.r) / (n - 1), Y = v => m.t + (1 - Math.max(0, Math.min(1, u(v)))) * (H - m.t - m.b);
+		const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}` });
+		svg.append(el("svg:rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "none", stroke: "var(--grid)" }));
+		let d = "";
+		vals.forEach((v, i) => { if (v != null) d += (d ? "L" : "M") + X(i) + " " + Y(v); });
+		svg.append(el("svg:path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }));
+		vals.forEach((v, i) => {
+			if (v == null) return;
+			const moved = RUNS[i].outcome === "better" && RUNS[i].tune.from[c.name] !== RUNS[i].tune.to[c.name];
+			if (moved) svg.append(el("svg:circle", { cx: X(i), cy: Y(v), r: 3.5, fill: "var(--series-1)" }));
+			svg.append(el("svg:rect", { x: X(i) - 6, y: 0, width: 12, height: H, fill: "transparent",
+				on: { mousemove: ev => showTip(ev, `<b>${esc(c.name)}</b>, run ${window.RUNS.indexOf(RUNS[i]) + 1}: ${v}${moved ? ` (from ${RUNS[i].tune.from[c.name]})` : ""}`), mouseleave: hideTip } }));
+		});
+		const last = vals[vals.length - 1];
+		grid.append(el("div", {}, el("div", { style: "font-size:12px;display:flex;justify-content:space-between" }, el("span", {}, c.name), el("span", { style: "color:var(--text-secondary)" }, String(last))), svg));
+	}
+	card.append(grid);
+	return card;
+}
+
+render();
+</script>
+</body>
+</html>

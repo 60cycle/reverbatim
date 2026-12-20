@@ -1,0 +1,15 @@
+// What the fitter goes by, one constant a line: name, value, the least and the most it may be, what it does.
+// reverbatim-tune finds better values and writes them here (tools/improve.sh). By hand works as well
+TUNE(mostMixSec,  0.1,   0.1,   0.25, "the mixing time is looked for up to here")
+TUNE(delayPerT60, 1.0,   0.6,   1.6,  "seconds of delay in all lines together, per second of decay")
+TUNE(spread,      4.5,   2.5,   8.0,  "the longest line, in shortest ones")
+TUNE(handLines,   2.0,   1.0,   3.0,  "the early part lasts this many times the shortest line")
+TUNE(fadeSec,     0.02,  0.005, 0.05, "the crossfade at the hand-over")
+TUNE(bridgeLeast, 0.1,   0.0,   1.0,  "the early part goes on while more than this of the power is missing")
+TUNE(rangeDb,     30,    15,    45,   "the decay is read over this much of it")
+TUNE(toneValues,  5.117, 1,     40,   "a third octave with as many independent values gets a level of its own")
+TUNE(lowWeight,   0.2,   0.05,  1.0,  "what an octave under 100 Hz counts")
+TUNE(t60Weight,   1.0,   0.2,   5.0,  "what 5% of decay counts, in dB of level")
+TUNE(widthWeight, 1.0,   0.1,   5.0,  "what 0.1 of correlation counts")
+TUNE(starts,      8,     1,     16,   "networks that are tried, each with other lines")
+TUNE(jitter,      0.03,  0.0,   0.4,  "how far the lines of the others are from even steps")
